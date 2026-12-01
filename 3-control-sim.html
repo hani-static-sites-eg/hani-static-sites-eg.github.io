@@ -1,0 +1,1465 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>محاكي دوائر التحكم و PLC</title>
+<style>
+:root{--bg:#0b1220;--card:#162033;--card2:#1d2a42;--line:#2b3a57;--tx:#e6edf7;--mut:#93a4c0;--acc:#f59e0b;--grn:#22c55e;--red:#ef4444;--blu:#38bdf8;--yel:#facc15}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;font-size:15px}
+body{display:flex;flex-direction:column;min-height:100vh}
+header{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#0f1a2e;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:17px;margin:0;color:var(--acc);white-space:nowrap}
+nav{display:flex;gap:6px;overflow-x:auto;flex:1}
+nav button{background:var(--card);color:var(--tx);border:1px solid var(--line);padding:8px 14px;border-radius:10px;font:inherit;cursor:pointer;white-space:nowrap}
+nav button.on{background:var(--acc);color:#111;border-color:var(--acc);font-weight:700}
+main{flex:1;display:flex;flex-direction:column;min-height:0}
+section{display:none;flex:1;min-height:0;padding:10px}
+section.on{display:flex;flex-direction:column;gap:10px}
+button.b{background:var(--card2);color:var(--tx);border:1px solid var(--line);padding:7px 11px;border-radius:9px;font:inherit;cursor:pointer}
+button.b:hover{border-color:var(--acc)}
+button.b.on{background:var(--acc);color:#111;border-color:var(--acc);font-weight:700}
+button.b.g{background:#166534;border-color:#22c55e}
+button.b.r{background:#7f1d1d;border-color:#ef4444}
+button.b:disabled{opacity:.4}
+.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.bar .sep{width:1px;height:26px;background:var(--line);margin:0 4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.row{display:flex;gap:10px;min-height:0;flex:1}
+#cwrap{flex:1;min-height:380px;background:#0a101c;border:1px solid var(--line);border-radius:12px;position:relative;overflow:hidden;touch-action:none}
+#csvg{width:100%;height:100%;display:block;direction:ltr;user-select:none;-webkit-user-select:none}
+#side{width:260px;display:flex;flex-direction:column;gap:10px;overflow:auto}
+label.f{display:block;font-size:13px;color:var(--mut);margin-top:6px}
+input,select{width:100%;background:#0b1424;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:7px;font:inherit}
+.msg{font-size:13px;color:var(--yel);margin:3px 0}
+.msg.bad{color:#fca5a5}
+.hint{font-size:13px;color:var(--mut);line-height:1.6}
+.badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;background:#334155}
+.badge.on{background:#166534}.badge.bad{background:#991b1b}
+/* PLC */
+#rungs{display:flex;flex-direction:column;gap:10px;overflow:auto;flex:1}
+.rung{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px}
+.rung.pw{border-color:#22c55e}
+.rh{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.rh .no{background:#334155;border-radius:6px;padding:2px 8px;font-weight:700}
+.rh input{flex:1}
+.lad{display:flex;align-items:center;gap:0;direction:ltr;overflow-x:auto;padding:4px 0}
+.rail{width:5px;align-self:stretch;background:#64748b;border-radius:3px;min-height:36px}
+.rung.pw .rail{background:#22c55e}
+.wire{height:3px;background:#475569;min-width:14px;flex:0 0 14px}
+.wire.on{background:#22c55e}
+.el{direction:ltr;font-family:ui-monospace,Consolas,monospace;font-size:13px;background:#0b1424;border:2px solid #475569;color:var(--tx);border-radius:6px;padding:6px 8px;cursor:pointer;white-space:nowrap}
+.el.on{border-color:#22c55e;background:#12331f;color:#bbf7d0}
+.el.out{border-radius:18px}
+.grp{display:flex;flex-direction:column;gap:4px;border-left:3px solid #64748b;border-right:3px solid #64748b;padding:4px 6px;border-radius:4px}
+.grp .gr{display:flex;align-items:center;gap:0}
+.mini{font-size:12px;padding:3px 7px;border-radius:7px;background:var(--card2);color:var(--mut);border:1px dashed var(--line);cursor:pointer}
+#mon{width:250px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.led{display:inline-block;width:11px;height:11px;border-radius:50%;background:#334155;margin-inline-end:6px;vertical-align:middle}
+.led.on{background:#22c55e;box-shadow:0 0 8px #22c55e}
+.mrow{display:flex;justify-content:space-between;align-items:center;padding:3px 0;border-bottom:1px solid #22304a;font-size:13px}
+.mrow button{all:unset;cursor:pointer;display:flex;align-items:center;width:100%;justify-content:space-between}
+/* PANEL */
+.panel{background:linear-gradient(#cbd5e1,#94a3b8);border:6px solid #475569;border-radius:14px;padding:12px;color:#0f172a}
+.panel h3{margin:0 0 8px;font-size:14px;color:#1e293b}
+.devs{display:flex;flex-wrap:wrap;gap:16px;justify-content:center}
+.dev{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:84px;font-size:12px;text-align:center}
+.pbtn{width:62px;height:62px;border-radius:50%;border:5px solid #1e293b;cursor:pointer;box-shadow:0 5px 0 #0f172a,inset 0 4px 8px rgba(255,255,255,.35);touch-action:none;transition:transform .05s}
+.pbtn.p{transform:translateY(4px);box-shadow:0 1px 0 #0f172a}
+.pbtn.green{background:#16a34a}.pbtn.red{background:#dc2626}.pbtn.black{background:#1f2937}.pbtn.yellow{background:#eab308}.pbtn.blue{background:#2563eb}
+.pbtn.mush{width:70px;height:70px;background:radial-gradient(circle at 35% 30%,#ef4444,#991b1b)}
+.sel{width:54px;height:54px;border-radius:50%;background:#111827;border:5px solid #334155;position:relative;cursor:pointer}
+.sel i{position:absolute;left:50%;top:50%;width:6px;height:24px;margin:-24px 0 0 -3px;background:#e5e7eb;transform-origin:50% 100%;transition:transform .15s;border-radius:3px}
+.lampd{width:46px;height:46px;border-radius:50%;border:4px solid #334155;background:#374151;box-shadow:inset 0 3px 6px rgba(0,0,0,.4)}
+.lampd.on.green{background:#4ade80;box-shadow:0 0 22px #22c55e}.lampd.on.red{background:#f87171;box-shadow:0 0 22px #ef4444}.lampd.on.yellow{background:#fde047;box-shadow:0 0 22px #eab308}.lampd.on.blue{background:#7dd3fc;box-shadow:0 0 22px #38bdf8}
+.cont{width:74px;height:84px;background:#1e293b;border-radius:8px;border:3px solid #0f172a;position:relative;color:#e2e8f0}
+.cont b{position:absolute;top:4px;left:0;right:0;text-align:center;font-size:13px}
+.cont .plung{position:absolute;left:12px;right:12px;bottom:8px;height:30px;background:#475569;border-radius:4px;transition:transform .12s}
+.cont.on .plung{background:#22c55e;transform:translateY(-14px)}
+.cont .led2{position:absolute;top:26px;left:50%;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#475569}
+.cont.on .led2{background:#facc15;box-shadow:0 0 10px #facc15}
+.mot{width:130px;height:130px;border-radius:50%;background:#334155;border:6px solid #0f172a;position:relative;display:flex;align-items:center;justify-content:center}
+.mot .fan{width:92px;height:92px;position:absolute}
+.mot .fan svg{width:100%;height:100%}
+.mot.fault{border-color:#ef4444}
+.trip{background:#7c2d12;color:#fff;border:2px solid #0f172a;border-radius:8px;padding:6px 10px;cursor:pointer;font:inherit}
+.trip.on{background:#dc2626}
+/* examples */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:9;padding:12px}
+.modal.on{display:flex}
+.modal .card{width:min(420px,100%);background:#162033}
+#toast{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:#0f172a;border:1px solid var(--acc);color:var(--tx);padding:8px 14px;border-radius:10px;display:none;z-index:20;font-size:14px}
+h2{margin:2px 0 8px;font-size:16px}
+@media(max-width:820px){
+header{padding:6px 8px}header h1{font-size:15px}nav{flex-basis:100%;order:3;flex:1 1 100%}
+.row{flex-direction:column;flex:none}#side,#mon{width:100%}#cwrap{min-height:340px;flex:none;height:58vh}
+section.on{overflow:auto}#rungs{flex:none;overflow:visible}
+#ctool,#palette{flex-wrap:nowrap}#ctool{overflow-x:auto;padding-bottom:4px}#ctool button,#ctool .sep{flex:0 0 auto;white-space:nowrap}
+#panelbody{overflow:visible!important}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚡ محاكي دوائر التحكم و PLC</h1>
+  <nav id="nav">
+    <button data-t="circuit" class="on">دائرة التحكم</button>
+    <button data-t="plc">برنامج PLC</button>
+    <button data-t="panel">اللوحة الواقعية</button>
+    <button data-t="examples">الأمثلة</button>
+    <button data-t="files">الملفات والمساعدة</button>
+  </nav>
+  <div class="bar">
+    <button class="b" id="pauseBtn">⏸ إيقاف مؤقت</button>
+    <select id="speed" style="width:auto"><option value="1">سرعة ×1</option><option value="2">×2</option><option value="5">×5</option><option value="10">×10</option></select>
+  </div>
+</header>
+<main>
+<!-- ===== CIRCUIT ===== -->
+<section id="tab-circuit" class="on">
+  <div class="bar" id="ctool">
+    <button class="b" id="modeBtn">وضع: تعديل</button>
+    <span class="sep"></span>
+    <span id="palette" class="bar"></span>
+    <span class="sep"></span>
+    <button class="b" data-tool="wire" id="wireBtn">وصل سلك</button>
+    <button class="b" id="undoBtn">↶ تراجع</button>
+    <button class="b" id="delBtn">🗑 حذف المحدد</button>
+    <button class="b" id="zoomIn">＋</button><button class="b" id="zoomOut">－</button><button class="b" id="fitBtn">⤢ ملء الشاشة</button>
+    <button class="b r" id="clearBtn">مسح الدائرة</button>
+  </div>
+  <div class="row">
+    <div id="cwrap"><svg id="csvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMinYMin meet"></svg></div>
+    <div id="side">
+      <div class="card" id="props"><h2>الخصائص</h2><div class="hint">اختار قطعة من الدائرة عشان تعدّل خصائصها.</div></div>
+      <div class="card"><h2>الحالة</h2><div id="cstatus" class="hint"></div></div>
+      <div class="card hint" id="chelp"></div>
+    </div>
+  </div>
+</section>
+<!-- ===== PLC ===== -->
+<section id="tab-plc">
+  <div class="bar">
+    <button class="b g" id="addRung">＋ سطر Ladder جديد</button>
+    <button class="b" id="plcReset">إعادة ضبط الـ PLC</button>
+    <span class="hint" id="plcInfo"></span>
+  </div>
+  <div class="row">
+    <div id="rungs"></div>
+    <div id="mon"></div>
+  </div>
+</section>
+<!-- ===== PANEL ===== -->
+<section id="tab-panel">
+  <div class="bar">
+    <span>اللوحة بتشتغل مع:</span>
+    <button class="b on" data-pm="circuit">دائرة التحكم</button>
+    <button class="b" data-pm="plc">برنامج PLC</button>
+    <span class="hint">اضغط الأزرار بإيديك زي اللوحة الحقيقية.</span>
+  </div>
+  <div id="panelbody" style="display:flex;flex-direction:column;gap:10px;overflow:auto"></div>
+</section>
+<!-- ===== EXAMPLES ===== -->
+<section id="tab-examples" style="overflow:auto"><div id="exlist"></div></section>
+<!-- ===== FILES ===== -->
+<section id="tab-files" style="overflow:auto">
+  <div class="card"><h2>حفظ وفتح</h2>
+    <div class="bar">
+      <button class="b g" id="dlProj">⬇ تنزيل المشروع (JSON)</button>
+      <button class="b" id="ulProj">⬆ فتح مشروع</button>
+      <input type="file" id="fileIn" accept=".json,application/json" style="display:none">
+      <button class="b" id="dlSvg">تصدير الدائرة كصورة SVG</button>
+      <button class="b" id="dlPlc">تصدير برنامج PLC كنص</button>
+    </div>
+    <p class="hint" id="storeInfo"></p>
+  </div>
+  <div class="card" style="margin-top:10px"><h2>طريقة الاستخدام</h2><div class="hint" id="help"></div></div>
+</section>
+</main>
+<div class="modal" id="modal"><div class="card" id="mbody"></div></div>
+<div id="toast"></div>
+<datalist id="addrs"></datalist>
+
+<script>
+/* ===== ENGINE: pure logic, no DOM ===== */
+var Engine = (function () {
+  'use strict';
+
+  /* ---------- Circuit (classic control) ---------- */
+  var TYPES = {
+    L:     { name: 'خط (L)',              term: { a: [0, 0] } },
+    N:     { name: 'محايد (N)',           term: { a: [0, 0] } },
+    pbno:  { name: 'زر تشغيل (NO)',       term: { a: [0, -30], b: [0, 30] } },
+    pbnc:  { name: 'زر إيقاف (NC)',       term: { a: [0, -30], b: [0, 30] } },
+    sel:   { name: 'مفتاح اختيار',        term: { a: [0, -30], b: [0, 30] } },
+    estop: { name: 'إيقاف طوارئ (NC)',    term: { a: [0, -30], b: [0, 30] } },
+    ol:    { name: 'أوفرلود (NC)',        term: { a: [0, -30], b: [0, 30] } },
+    cno:   { name: 'تلامس مساعد (NO)',    term: { a: [0, -30], b: [0, 30] } },
+    cnc:   { name: 'تلامس مساعد (NC)',    term: { a: [0, -30], b: [0, 30] } },
+    coil:  { name: 'ملف كونتاكتور/ريلاي', term: { a: [0, -30], b: [0, 30] } },
+    ton:   { name: 'تايمر',               term: { a: [0, -30], b: [0, 30] } },
+    lamp:  { name: 'لمبة بيان',           term: { a: [0, -30], b: [0, 30] } },
+    motor: { name: 'موتور',               term: {} }
+  };
+  var LOADS = { coil: 1, ton: 1, lamp: 1 };
+
+  function emptyCircuit() { return { comps: [], wires: [] }; }
+
+  function newState() {
+    return { out: {}, timers: {}, sw: {}, tripped: {}, eng: {}, motor: {}, short: false, unstable: false };
+  }
+
+  function tags(s) {
+    return String(s || '').split(/[,،\s]+/).filter(Boolean);
+  }
+
+  function isClosed(c, st) {
+    switch (c.type) {
+      case 'pbno': return !!st.sw[c.id];
+      case 'pbnc': return !st.sw[c.id];
+      case 'sel': return !!st.sw[c.id];
+      case 'estop': return !st.sw[c.id];
+      case 'ol': return !st.tripped[c.id];
+      case 'cno': return !!st.out[c.ref];
+      case 'cnc': return !st.out[c.ref];
+    }
+    return false;
+  }
+
+  function makeUF() {
+    var p = {};
+    function find(x) {
+      if (!(x in p)) p[x] = x;
+      while (p[x] !== x) { p[x] = p[p[x]]; x = p[x]; }
+      return x;
+    }
+    function union(a, b) { a = find(a); b = find(b); if (a !== b) p[a] = b; }
+    return { find: find, union: union };
+  }
+
+  function pass(circ, st) {
+    var uf = makeUF(), i, c, w;
+    for (i = 0; i < circ.wires.length; i++) { w = circ.wires[i]; uf.union(w.a, w.b); }
+    var Ls = [], Ns = [];
+    for (i = 0; i < circ.comps.length; i++) {
+      c = circ.comps[i];
+      if (c.type === 'L') Ls.push(c.id + '.a');
+      else if (c.type === 'N') Ns.push(c.id + '.a');
+      else if (!LOADS[c.type] && c.type !== 'motor' && TYPES[c.type] && isClosed(c, st)) uf.union(c.id + '.a', c.id + '.b');
+    }
+    for (i = 1; i < Ls.length; i++) uf.union(Ls[0], Ls[i]);
+    for (i = 1; i < Ns.length; i++) uf.union(Ns[0], Ns[i]);
+    var rl = Ls.length ? uf.find(Ls[0]) : null, rn = Ns.length ? uf.find(Ns[0]) : null;
+    st.short = !!(rl && rn && rl === rn);
+    var changed = false;
+    for (i = 0; i < circ.comps.length; i++) {
+      c = circ.comps[i];
+      if (!LOADS[c.type]) continue;
+      var a = uf.find(c.id + '.a'), b = uf.find(c.id + '.b');
+      var e = !!(rl && rn && rl !== rn && ((a === rl && b === rn) || (a === rn && b === rl)));
+      st.eng[c.id] = e;
+      var tag = c.tag;
+      if (c.type === 'coil') {
+        if (tag && !!st.out[tag] !== e) { st.out[tag] = e; changed = true; }
+      } else if (c.type === 'ton') {
+        var tm = st.timers[c.id] || (st.timers[c.id] = { acc: 0 });
+        var delay = Number(c.delay) || 0;
+        var o;
+        if (c.mode === 'off') {
+          if (e) { tm.acc = 0; o = true; } else { o = !!st.out[tag] && tm.acc < delay; }
+        } else {
+          if (!e) { tm.acc = 0; o = false; } else o = tm.acc >= delay;
+        }
+        tm.energized = e;
+        if (tag && !!st.out[tag] !== o) { st.out[tag] = o; changed = true; }
+      }
+    }
+    return changed;
+  }
+
+  function nets(circ, st) {
+    var uf = makeUF(), i, c, w;
+    for (i = 0; i < circ.wires.length; i++) { w = circ.wires[i]; uf.union(w.a, w.b); }
+    var Ls = [], Ns = [];
+    for (i = 0; i < circ.comps.length; i++) {
+      c = circ.comps[i];
+      if (c.type === 'L') Ls.push(c.id + '.a');
+      else if (c.type === 'N') Ns.push(c.id + '.a');
+      else if (!LOADS[c.type] && c.type !== 'motor' && TYPES[c.type] && isClosed(c, st)) uf.union(c.id + '.a', c.id + '.b');
+    }
+    for (i = 1; i < Ls.length; i++) uf.union(Ls[0], Ls[i]);
+    for (i = 1; i < Ns.length; i++) uf.union(Ns[0], Ns[i]);
+    var rl = Ls.length ? uf.find(Ls[0]) : null, rn = Ns.length ? uf.find(Ns[0]) : null;
+    return function (key) {
+      var r = uf.find(key);
+      if (rl && rn && rl === rn && r === rl) return 'S';
+      return r === rl ? 'L' : (r === rn ? 'N' : '');
+    };
+  }
+
+  function settle(circ, st) {
+    var n = 0;
+    while (pass(circ, st)) { if (++n > 40) { st.unstable = true; return; } }
+    st.unstable = false;
+  }
+
+  function anyOn(list, out) { for (var i = 0; i < list.length; i++) if (out[list[i]]) return true; return false; }
+
+  function motorState(c, out) {
+    var main = tags(c.main), f = tags(c.fwd), r = tags(c.rev);
+    var mainOk = main.length === 0 || anyOn(main, out);
+    var fw = mainOk && anyOn(f, out), rv = mainOk && anyOn(r, out);
+    var res = { dir: 0, fault: false, mode: '' };
+    if (fw && rv) res.fault = true;
+    else if (fw) res.dir = 1;
+    else if (rv) res.dir = -1;
+    if (res.dir !== 0 && c.starTag) res.mode = out[c.starTag] ? 'star' : ((c.deltaTag && out[c.deltaTag]) ? 'delta' : '');
+    return res;
+  }
+
+  function updateMotors(circ, st) {
+    for (var i = 0; i < circ.comps.length; i++) {
+      var c = circ.comps[i];
+      if (c.type === 'motor') st.motor[c.id] = motorState(c, st.out);
+    }
+  }
+
+  function stepCircuit(circ, st, dtSec) {
+    settle(circ, st);
+    if (dtSec > 0) {
+      for (var i = 0; i < circ.comps.length; i++) {
+        var c = circ.comps[i];
+        if (c.type !== 'ton') continue;
+        var tm = st.timers[c.id]; if (!tm) continue;
+        if (c.mode === 'off') { if (!tm.energized && st.out[c.tag]) tm.acc += dtSec; }
+        else if (tm.energized) tm.acc += dtSec;
+      }
+      settle(circ, st);
+    }
+    updateMotors(circ, st);
+    return st;
+  }
+
+  function press(circ, st, id, down) {
+    var c = circ.comps.filter(function (x) { return x.id === id; })[0];
+    if (!c) return;
+    if (c.type === 'pbno' || c.type === 'pbnc') st.sw[id] = !!down;
+    else if (c.type === 'sel' || c.type === 'estop') { if (down) st.sw[id] = !st.sw[id]; }
+    else if (c.type === 'ol') { if (down) st.tripped[id] = !st.tripped[id]; }
+  }
+
+  /* ---------- PLC (ladder) ---------- */
+  function parseAddr(a) {
+    a = String(a || '').trim().toUpperCase();
+    var m = /^([IQMTC])\s*(\d+)(?:\.(\d+))?$/.exec(a);
+    if (!m) return null;
+    var n = m[3] !== undefined ? m[2] + '.' + m[3] : m[2];
+    return { k: m[1], n: n, key: m[1] + n };
+  }
+
+  function newPlcState() {
+    return { I: {}, Q: {}, M: {}, T: {}, C: {}, prev: {}, scans: 0 };
+  }
+
+  function readBit(st, addr) {
+    var p = parseAddr(addr); if (!p) return false;
+    if (p.k === 'I') return !!st.I[p.key];
+    if (p.k === 'Q') return !!st.Q[p.key];
+    if (p.k === 'M') return !!st.M[p.key];
+    if (p.k === 'T') return !!(st.T[p.key] && st.T[p.key].dn);
+    if (p.k === 'C') return !!(st.C[p.key] && st.C[p.key].dn);
+    return false;
+  }
+
+  function writeBit(st, addr, v) {
+    var p = parseAddr(addr); if (!p) return;
+    if (p.k === 'Q') st.Q[p.key] = !!v;
+    else if (p.k === 'M') st.M[p.key] = !!v;
+  }
+
+  function evalItems(items, st) {
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i], v;
+      if (it.t === 'OR') {
+        v = false;
+        for (var r = 0; r < it.rows.length; r++) if (evalItems(it.rows[r], st)) { v = true; break; }
+      } else if (it.t === 'NO') v = readBit(st, it.a);
+      else if (it.t === 'NC') v = !readBit(st, it.a);
+      else v = false;
+      if (!v) return false;
+    }
+    return true;
+  }
+
+  function getT(st, key) { return st.T[key] || (st.T[key] = { acc: 0, dn: false }); }
+  function getC(st, key) { return st.C[key] || (st.C[key] = { acc: 0, dn: false }); }
+
+  function scan(prog, st, dtSec) {
+    var dtMs = dtSec * 1000;
+    for (var ri = 0; ri < prog.rungs.length; ri++) {
+      var rung = prog.rungs[ri];
+      var pw = evalItems(rung.logic || [], st);
+      var outs = rung.outs || [];
+      for (var oi = 0; oi < outs.length; oi++) {
+        var o = outs[oi], p = parseAddr(o.a), pk = ri + ':' + oi;
+        if (!p) continue;
+        var presetMs = (Number(o.preset) || 0) * 1000;
+        if (o.t === 'OUT') writeBit(st, o.a, pw);
+        else if (o.t === 'SET') { if (pw) writeBit(st, o.a, true); }
+        else if (o.t === 'RST') {
+          if (pw) {
+            if (p.k === 'C') { var cc = getC(st, p.key); cc.acc = 0; cc.dn = false; }
+            else if (p.k === 'T') { var tt = getT(st, p.key); tt.acc = 0; tt.dn = false; }
+            else writeBit(st, o.a, false);
+          }
+        } else if (o.t === 'TON' && p.k === 'T') {
+          var t = getT(st, p.key);
+          if (pw) { t.acc = Math.min(t.acc + dtMs, presetMs); t.dn = t.acc >= presetMs; }
+          else { t.acc = 0; t.dn = false; }
+        } else if (o.t === 'TOF' && p.k === 'T') {
+          var t2 = getT(st, p.key);
+          if (pw) { t2.acc = 0; t2.dn = true; }
+          else if (t2.dn) { t2.acc += dtMs; if (t2.acc >= presetMs) t2.dn = false; }
+        } else if (o.t === 'CTU' && p.k === 'C') {
+          var c = getC(st, p.key);
+          if (pw && !st.prev[pk]) c.acc++;
+          st.prev[pk] = pw;
+          c.dn = c.acc >= (Number(o.preset) || 0);
+        }
+      }
+    }
+    st.scans++;
+    return st;
+  }
+
+  /* ---------- helpers ---------- */
+  function nextId(circ, prefix) {
+    var n = 1, used = {};
+    circ.comps.forEach(function (c) { used[c.id] = 1; });
+    while (used[prefix + n]) n++;
+    return prefix + n;
+  }
+
+  function validateCircuit(circ) {
+    var msgs = [], defined = {};
+    circ.comps.forEach(function (c) { if ((c.type === 'coil' || c.type === 'ton') && c.tag) defined[c.tag] = (defined[c.tag] || 0) + 1; });
+    circ.comps.forEach(function (c) {
+      if ((c.type === 'cno' || c.type === 'cnc') && !defined[c.ref]) msgs.push('التلامس ' + (c.ref || '؟') + ' مش مربوط بأي ملف');
+    });
+    Object.keys(defined).forEach(function (k) { if (defined[k] > 1) msgs.push('الاسم ' + k + ' مكرر في أكتر من ملف'); });
+    if (!circ.comps.some(function (c) { return c.type === 'L'; })) msgs.push('مفيش خط L');
+    if (!circ.comps.some(function (c) { return c.type === 'N'; })) msgs.push('مفيش محايد N');
+    return msgs;
+  }
+
+  return {
+    TYPES: TYPES, LOADS: LOADS, emptyCircuit: emptyCircuit, newState: newState,
+    stepCircuit: stepCircuit, settle: settle, press: press, motorState: motorState, tags: tags,
+    parseAddr: parseAddr, newPlcState: newPlcState, scan: scan, readBit: readBit, evalItems: evalItems,
+    nextId: nextId, nets: nets, isClosed: isClosed, validateCircuit: validateCircuit, updateMotors: updateMotors
+  };
+})();
+
+/* ===== EXAMPLES: pure data ===== */
+var Examples = (function () {
+  'use strict';
+
+  function build(parts, wires) {
+    var circ = { comps: [], wires: [] };
+    parts.forEach(function (p) {
+      var o = { id: p[0], type: p[1], x: p[2], y: p[3] };
+      var pr = p[4] || {};
+      for (var k in pr) o[k] = pr[k];
+      circ.comps.push(o);
+    });
+    wires.forEach(function (w) { circ.wires.push({ a: w[0], b: w[1] }); });
+    return circ;
+  }
+  // chain: wires between b of each part and a of the next
+  function chain(ids) {
+    var w = [];
+    for (var i = 0; i < ids.length - 1; i++) w.push([ids[i] + '.b', ids[i + 1] + '.a']);
+    return w;
+  }
+  function cat(/* arrays */) { return Array.prototype.concat.apply([], arguments); }
+
+  /* ---- 1: DOL start/stop ---- */
+  var dol = build([
+    ['L1', 'L', 100, 60, { label: 'L' }],
+    ['F1', 'ol', 100, 120, { label: 'F1' }],
+    ['S1', 'pbnc', 100, 180, { label: 'S1 إيقاف' }],
+    ['S2', 'pbno', 100, 240, { label: 'S2 تشغيل' }],
+    ['K1c', 'cno', 170, 240, { label: 'K1', ref: 'K1' }],
+    ['K1', 'coil', 100, 300, { label: 'K1', tag: 'K1' }],
+    ['N1', 'N', 100, 360, { label: 'N' }],
+    ['L2', 'L', 300, 60, { label: 'L' }],
+    ['K1d', 'cno', 300, 150, { label: 'K1', ref: 'K1' }],
+    ['H1', 'lamp', 300, 210, { label: 'H1 تشغيل', color: 'green' }],
+    ['N2', 'N', 300, 270, { label: 'N' }],
+    ['M1', 'motor', 440, 220, { label: 'M1', main: '', fwd: 'K1', rev: '' }]
+  ], cat(
+    [['L1.a', 'F1.a']], chain(['F1', 'S1', 'S2', 'K1']), [['K1.b', 'N1.a']],
+    [['S2.a', 'K1c.a'], ['S2.b', 'K1c.b']],
+    [['L2.a', 'K1d.a'], ['K1d.b', 'H1.a'], ['H1.b', 'N2.a']]
+  ));
+
+  /* ---- 2: forward / reverse with interlock ---- */
+  var fwdrev = build([
+    ['L1', 'L', 100, 60, { label: 'L' }],
+    ['F1', 'ol', 100, 120, { label: 'F1' }],
+    ['S1', 'pbnc', 100, 180, { label: 'S1 إيقاف' }],
+    // forward branch
+    ['S2', 'pbno', 220, 270, { label: 'S2 أمام' }],
+    ['K1c', 'cno', 290, 270, { label: 'K1', ref: 'K1' }],
+    ['K2i', 'cnc', 220, 330, { label: 'K2', ref: 'K2' }],
+    ['K1', 'coil', 220, 390, { label: 'K1 أمام', tag: 'K1' }],
+    ['N1', 'N', 220, 450, { label: 'N' }],
+    // reverse branch
+    ['S3', 'pbno', 400, 270, { label: 'S3 عكس' }],
+    ['K2c', 'cno', 470, 270, { label: 'K2', ref: 'K2' }],
+    ['K1i', 'cnc', 400, 330, { label: 'K1', ref: 'K1' }],
+    ['K2', 'coil', 400, 390, { label: 'K2 عكس', tag: 'K2' }],
+    ['N2', 'N', 400, 450, { label: 'N' }],
+    // lamps
+    ['L2', 'L', 580, 60, { label: 'L' }],
+    ['K1d', 'cno', 580, 150, { label: 'K1', ref: 'K1' }],
+    ['H1', 'lamp', 580, 210, { label: 'H1 أمام', color: 'green' }],
+    ['N3', 'N', 580, 270, { label: 'N' }],
+    ['L3', 'L', 660, 60, { label: 'L' }],
+    ['K2d', 'cno', 660, 150, { label: 'K2', ref: 'K2' }],
+    ['H2', 'lamp', 660, 210, { label: 'H2 عكس', color: 'yellow' }],
+    ['N4', 'N', 660, 270, { label: 'N' }],
+    ['M1', 'motor', 760, 220, { label: 'M1', main: '', fwd: 'K1', rev: 'K2' }]
+  ], cat(
+    [['L1.a', 'F1.a'], ['F1.b', 'S1.a']],
+    [['S1.b', 'S2.a'], ['S1.b', 'S3.a']],
+    [['S2.a', 'K1c.a'], ['S2.b', 'K1c.b']],
+    chain(['S2', 'K2i', 'K1']), [['K1.b', 'N1.a']],
+    [['S3.a', 'K2c.a'], ['S3.b', 'K2c.b']],
+    chain(['S3', 'K1i', 'K2']), [['K2.b', 'N2.a']],
+    [['L2.a', 'K1d.a'], ['K1d.b', 'H1.a'], ['H1.b', 'N3.a']],
+    [['L3.a', 'K2d.a'], ['K2d.b', 'H2.a'], ['H2.b', 'N4.a']]
+  ));
+
+  /* ---- 3: star / delta ---- */
+  var stardelta = build([
+    ['L1', 'L', 60, 60, { label: 'L' }],
+    ['F1', 'ol', 60, 120, { label: 'F1' }],
+    ['S1', 'pbnc', 60, 180, { label: 'S1 إيقاف' }],
+    ['S2', 'pbno', 60, 240, { label: 'S2 تشغيل' }],
+    ['K1c', 'cno', 130, 240, { label: 'K1', ref: 'K1' }],
+    ['K1', 'coil', 240, 330, { label: 'K1 رئيسي', tag: 'K1' }],
+    ['N1', 'N', 240, 390, { label: 'N' }],
+    ['T1n', 'cnc', 330, 330, { label: 'T1', ref: 'T1' }],
+    ['K2i', 'cnc', 330, 390, { label: 'K2', ref: 'K2' }],
+    ['K3', 'coil', 330, 450, { label: 'K3 نجمة', tag: 'K3' }],
+    ['N2', 'N', 330, 510, { label: 'N' }],
+    ['T1o', 'cno', 420, 330, { label: 'T1', ref: 'T1' }],
+    ['K3i', 'cnc', 420, 390, { label: 'K3', ref: 'K3' }],
+    ['K2', 'coil', 420, 450, { label: 'K2 دلتا', tag: 'K2' }],
+    ['N3', 'N', 420, 510, { label: 'N' }],
+    ['T1', 'ton', 510, 330, { label: 'T1', tag: 'T1', delay: 5, mode: 'on' }],
+    ['N4', 'N', 510, 390, { label: 'N' }],
+    ['L2', 'L', 610, 240, { label: 'L' }],
+    ['K1d', 'cno', 610, 300, { label: 'K1', ref: 'K1' }],
+    ['H1', 'lamp', 610, 360, { label: 'H1 تشغيل', color: 'green' }],
+    ['N5', 'N', 610, 420, { label: 'N' }],
+    ['M1', 'motor', 740, 340, { label: 'M1', main: 'K1', fwd: 'K3,K2', rev: '', starTag: 'K3', deltaTag: 'K2' }]
+  ], cat(
+    [['L1.a', 'F1.a']], chain(['F1', 'S1', 'S2']),
+    [['S2.a', 'K1c.a'], ['S2.b', 'K1c.b']],
+    [['S2.b', 'K1.a'], ['S2.b', 'T1n.a'], ['S2.b', 'T1o.a'], ['S2.b', 'T1.a']],
+    chain(['T1n', 'K2i', 'K3']), chain(['T1o', 'K3i', 'K2']),
+    [['K1.b', 'N1.a'], ['K3.b', 'N2.a'], ['K2.b', 'N3.a'], ['T1.b', 'N4.a']],
+    [['L2.a', 'K1d.a'], ['K1d.b', 'H1.a'], ['H1.b', 'N5.a']]
+  ));
+
+  /* ---- 4: delayed start (on-delay) ---- */
+  var delayed = build([
+    ['L1', 'L', 100, 60, { label: 'L' }],
+    ['F1', 'ol', 100, 120, { label: 'F1' }],
+    ['S1', 'pbnc', 100, 180, { label: 'S1 إيقاف' }],
+    ['S2', 'pbno', 100, 240, { label: 'S2 تشغيل' }],
+    ['K1c', 'cno', 170, 240, { label: 'K1', ref: 'K1' }],
+    ['K1', 'coil', 100, 300, { label: 'K1', tag: 'K1' }],
+    ['N1', 'N', 100, 360, { label: 'N' }],
+    ['L2', 'L', 300, 60, { label: 'L' }],
+    ['K1d', 'cno', 300, 150, { label: 'K1', ref: 'K1' }],
+    ['T1', 'ton', 300, 210, { label: 'T1 (5 ثواني)', tag: 'T1', delay: 5, mode: 'on' }],
+    ['N2', 'N', 300, 270, { label: 'N' }],
+    ['L3', 'L', 420, 60, { label: 'L' }],
+    ['T1c', 'cno', 420, 150, { label: 'T1', ref: 'T1' }],
+    ['K2', 'coil', 420, 210, { label: 'K2 موتور', tag: 'K2' }],
+    ['N3', 'N', 420, 270, { label: 'N' }],
+    ['L4', 'L', 520, 60, { label: 'L' }],
+    ['K2d', 'cno', 520, 150, { label: 'K2', ref: 'K2' }],
+    ['H1', 'lamp', 520, 210, { label: 'H1 شغال', color: 'green' }],
+    ['N4', 'N', 520, 270, { label: 'N' }],
+    ['M1', 'motor', 660, 220, { label: 'M1', main: '', fwd: 'K2', rev: '' }]
+  ], cat(
+    [['L1.a', 'F1.a']], chain(['F1', 'S1', 'S2', 'K1']), [['K1.b', 'N1.a']],
+    [['S2.a', 'K1c.a'], ['S2.b', 'K1c.b']],
+    [['L2.a', 'K1d.a'], ['K1d.b', 'T1.a'], ['T1.b', 'N2.a']],
+    [['L3.a', 'T1c.a'], ['T1c.b', 'K2.a'], ['K2.b', 'N3.a']],
+    [['L4.a', 'K2d.a'], ['K2d.b', 'H1.a'], ['H1.b', 'N4.a']]
+  ));
+
+  /* ---- 5: off-delay lamp ---- */
+  var offdelay = build([
+    ['L1', 'L', 100, 60, { label: 'L' }],
+    ['S1', 'pbno', 100, 120, { label: 'S1 ضغط' }],
+    ['T1', 'ton', 100, 180, { label: 'T1 (4 ثواني فصل)', tag: 'T1', delay: 4, mode: 'off' }],
+    ['N1', 'N', 100, 240, { label: 'N' }],
+    ['L2', 'L', 260, 60, { label: 'L' }],
+    ['T1c', 'cno', 260, 150, { label: 'T1', ref: 'T1' }],
+    ['H1', 'lamp', 260, 210, { label: 'H1', color: 'yellow' }],
+    ['N2', 'N', 260, 270, { label: 'N' }]
+  ], cat(
+    [['L1.a', 'S1.a'], ['S1.b', 'T1.a'], ['T1.b', 'N1.a']],
+    [['L2.a', 'T1c.a'], ['T1c.b', 'H1.a'], ['H1.b', 'N2.a']]
+  ));
+
+  /* ---- PLC programs ---- */
+  function R(logic, outs, comment) { return { comment: comment || '', logic: logic, outs: outs }; }
+  function NO(a) { return { t: 'NO', a: a }; }
+  function NC(a) { return { t: 'NC', a: a }; }
+  function OR() { return { t: 'OR', rows: Array.prototype.slice.call(arguments) }; }
+  function OUT(a) { return { t: 'OUT', a: a }; }
+
+  var plcStartStop = { rungs: [
+    R([OR([NO('I0.0')], [NO('Q0.0')]), NO('I0.2'), NO('I0.3'), NO('I0.4')], [OUT('Q0.0')], 'تشغيل وإيقاف مع حفظ ذاتي (إيقاف وطوارئ وأوفرلود ملامساتها NC)'),
+    R([NO('Q0.0')], [OUT('Q0.2')], 'لمبة التشغيل'),
+    R([NC('I0.4')], [OUT('Q0.3')], 'لمبة عطل الأوفرلود')
+  ] };
+
+  var plcFwdRev = { rungs: [
+    R([OR([NO('I0.0')], [NO('Q0.0')]), NO('I0.2'), NO('I0.3'), NO('I0.4'), NC('Q0.1')], [OUT('Q0.0')], 'أمام مع إنترلوك'),
+    R([OR([NO('I0.1')], [NO('Q0.1')]), NO('I0.2'), NO('I0.3'), NO('I0.4'), NC('Q0.0')], [OUT('Q0.1')], 'عكس مع إنترلوك'),
+    R([NO('Q0.0')], [OUT('Q0.2')], 'لمبة أمام'),
+    R([NO('Q0.1')], [OUT('Q0.4')], 'لمبة عكس')
+  ] };
+
+  var plcDelay = { rungs: [
+    R([OR([NO('I0.0')], [NO('M0.0')]), NO('I0.2'), NO('I0.3'), NO('I0.4')], [OUT('M0.0')], 'طلب التشغيل'),
+    R([NO('M0.0')], [{ t: 'TON', a: 'T1', preset: 5 }], 'تايمر 5 ثواني'),
+    R([NO('T1')], [OUT('Q0.0')], 'الموتور يشتغل بعد التأخير'),
+    R([NO('M0.0'), NC('T1')], [OUT('Q0.4')], 'لمبة الانتظار'),
+    R([NO('Q0.0')], [OUT('Q0.2')], 'لمبة التشغيل')
+  ] };
+
+  var plcCounter = { rungs: [
+    R([NO('I0.6')], [{ t: 'CTU', a: 'C1', preset: 5 }], 'عد نبضات الحساس'),
+    R([NO('C1')], [OUT('Q0.2')], 'لمبة عند 5 عدّات'),
+    R([NO('C1')], [OUT('Q0.0')], 'المحرك يشتغل عند اكتمال العدد'),
+    R([NO('I0.0')], [{ t: 'RST', a: 'C1' }], 'زر التشغيل يصفّر العداد')
+  ] };
+
+  return {
+    circuits: [
+      { id: 'dol', name: 'تشغيل وإيقاف مباشر (DOL) مع حفظ ذاتي', note: 'ضغطة S2 تشغّل K1 وتفضل شغالة بالتلامس المساعد. S1 يوقف، F1 أوفرلود.', circ: dol },
+      { id: 'fwdrev', name: 'عكس حركة مع إنترلوك', note: 'S2 أمام وS3 عكس. تلامس NC من كل كونتاكتور بيمنع التاني يشتغل.', circ: fwdrev },
+      { id: 'stardelta', name: 'نجمة / دلتا بتايمر', note: 'S2 يشغّل K1 ونجمة K3، وبعد 5 ثواني النجمة تفصل ودلتا K2 تشتغل.', circ: stardelta },
+      { id: 'delayed', name: 'تشغيل بتأخير (On-delay)', note: 'بعد S2 التايمر يعد 5 ثواني وبعدها K2 والموتور يشتغلوا.', circ: delayed },
+      { id: 'offdelay', name: 'لمبة بتأخير فصل (Off-delay)', note: 'اضغط S1 فاللمبة تنوّر، وبعد ما تسيبه تفضل منوّرة 4 ثواني.', circ: offdelay }
+    ],
+    plc: [
+      { id: 'p1', name: 'PLC: تشغيل وإيقاف', note: 'Ladder بسيط بحفظ ذاتي. I0.0 تشغيل، I0.2 إيقاف.', prog: plcStartStop },
+      { id: 'p2', name: 'PLC: عكس حركة', note: 'I0.0 أمام، I0.1 عكس، بإنترلوك بين Q0.0 وQ0.1.', prog: plcFwdRev },
+      { id: 'p3', name: 'PLC: تشغيل بتأخير TON', note: 'تايمر T1 خمس ثواني قبل ما الموتور يشتغل.', prog: plcDelay },
+      { id: 'p4', name: 'PLC: عدّاد CTU', note: 'اضغط زر الحساس I0.6 خمس مرات، وزر التشغيل يصفّر.', prog: plcCounter }
+    ]
+  };
+})();
+
+</script>
+<script>
+(function () {
+'use strict';
+var E = Engine, X = Examples;
+var $ = function (s, el) { return (el || document).querySelector(s); };
+var $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+var IO_IN = [
+  ['I0.0', 'زر تشغيل أمام', 'pb', 'green'], ['I0.1', 'زر تشغيل عكس', 'pb', 'blue'], ['I0.2', 'زر إيقاف (NC)', 'nc', 'red'],
+  ['I0.3', 'إيقاف طوارئ (NC)', 'es', 'red'], ['I0.4', 'أوفرلود (NC)', 'ol', ''], ['I0.5', 'مفتاح اختيار', 'sel', ''], ['I0.6', 'حساس / نبضة', 'pb', 'yellow']
+];
+var IO_OUT = [
+  ['Q0.0', 'K1 كونتاكتور أمام', 'cont'], ['Q0.1', 'K2 كونتاكتور عكس', 'cont'], ['Q0.5', 'K3 كونتاكتور إضافي', 'cont'],
+  ['Q0.2', 'H1 لمبة تشغيل', 'green'], ['Q0.3', 'H2 لمبة عطل', 'red'], ['Q0.4', 'H3 لمبة بيان', 'yellow']
+];
+
+var app = {
+  tab: 'circuit', mode: 'edit', tool: 'select', place: null, sel: null, selWire: -1, wireStart: null, panelMode: 'circuit',
+  circ: null, st: null, prog: null, plst: null, paused: false, speed: 1,
+  view: { x: 0, y: 0, w: 900, h: 560 }, undo: [], omega: {}, ang: {}, drag: null, pan: null, pressId: null, storeOK: true
+};
+
+/* ---------- storage ---------- */
+var KEY = 'ccsim_v1';
+function saveLocal() {
+  try { localStorage.setItem(KEY, JSON.stringify({ v: 1, circ: app.circ, prog: app.prog, panelMode: app.panelMode })); app.storeOK = true; }
+  catch (e) { app.storeOK = false; }
+  updateStoreInfo();
+}
+var saveT = null;
+function dirty() { clearTimeout(saveT); saveT = setTimeout(saveLocal, 400); }
+function loadLocal() {
+  try { var s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.circ && s.prog) return s; } catch (e) { app.storeOK = false; }
+  return null;
+}
+function updateStoreInfo() {
+  $('#storeInfo').innerHTML = app.storeOK
+    ? 'شغلك بيتحفظ تلقائيًا في المتصفح على الجهاز ده. نزّل نسخة JSON من وقت للتاني عشان تنقله لجهاز تاني أو تأمّنه.'
+    : '<span class="msg bad">المتصفح مش سامح بالحفظ التلقائي هنا. استخدم «تنزيل المشروع» عشان متضيعش شغلك.</span>';
+}
+function toast(t) { var el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { el.style.display = 'none'; }, 2600); }
+
+/* ---------- init state ---------- */
+function resetSim() { app.st = E.newState(); }
+function resetPlc() {
+  app.plst = E.newPlcState();
+  app.plst.I['I0.2'] = true; app.plst.I['I0.3'] = true; app.plst.I['I0.4'] = true;
+}
+function initData() {
+  var s = loadLocal();
+  if (s) { app.circ = s.circ; app.prog = s.prog; app.panelMode = s.panelMode || 'circuit'; }
+  else { app.circ = clone(X.circuits[0].circ); app.prog = clone(X.plc[0].prog); }
+  resetSim(); resetPlc();
+}
+
+/* ---------- tabs ---------- */
+function setTab(t) {
+  app.tab = t;
+  $$('#nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === t); });
+  $$('main > section').forEach(function (s) { s.classList.toggle('on', s.id === 'tab-' + t); });
+  if (t === 'circuit') fit();
+  if (t === 'plc') renderPlc(true);
+  if (t === 'panel') buildPanel();
+  if (t === 'examples') renderExamples();
+}
+$('#nav').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setTab(b.dataset.t); });
+
+/* =====================================================
+   CIRCUIT EDITOR
+   ===================================================== */
+var svg = $('#csvg');
+var PAL = ['L', 'N', 'pbno', 'pbnc', 'sel', 'estop', 'ol', 'cno', 'cnc', 'coil', 'ton', 'lamp', 'motor'];
+var PFX = { L: 'L', N: 'N', pbno: 'S', pbnc: 'S', sel: 'SA', estop: 'ES', ol: 'F', cno: 'KC', cnc: 'KN', coil: 'KM', ton: 'KT', lamp: 'H', motor: 'M' };
+(function () {
+  $('#palette').innerHTML = PAL.map(function (t) { return '<button class="b" data-place="' + t + '" title="' + esc(E.TYPES[t].name) + '">' + esc(E.TYPES[t].name) + '</button>'; }).join('');
+})();
+
+function snap() { app.undo.push(JSON.stringify(app.circ)); if (app.undo.length > 60) app.undo.shift(); }
+function changed() { dirty(); }
+function getComp(id) { for (var i = 0; i < app.circ.comps.length; i++) if (app.circ.comps[i].id === id) return app.circ.comps[i]; return null; }
+function tpos(key) {
+  var p = key.split('.'), c = getComp(p[0]); if (!c) return null;
+  var d = E.TYPES[c.type].term[p[1]]; return d ? { x: c.x + d[0], y: c.y + d[1] } : null;
+}
+function route(a, b) {
+  var pa = tpos(a), pb = tpos(b); if (!pa || !pb) return null;
+  var pts = [pa];
+  if (pa.x !== pb.x && pa.y !== pb.y) pts.push({ x: pb.x, y: pa.y });
+  pts.push(pb); return pts;
+}
+function freeTag(prefix) {
+  var n = 1, used = {};
+  app.circ.comps.forEach(function (c) { if (c.tag) used[c.tag] = 1; });
+  while (used[prefix + n]) n++; return prefix + n;
+}
+function newComp(t, x, y) {
+  var c = { id: E.nextId(app.circ, PFX[t]), type: t, x: x, y: y };
+  if (t === 'L') c.label = 'L'; else if (t === 'N') c.label = 'N';
+  else if (t === 'coil') { c.tag = freeTag('K'); c.label = c.tag; }
+  else if (t === 'ton') { c.tag = freeTag('T'); c.label = c.tag; c.delay = 5; c.mode = 'on'; }
+  else if (t === 'cno' || t === 'cnc') {
+    var first = app.circ.comps.filter(function (k) { return k.type === 'coil' || k.type === 'ton'; })[0];
+    c.ref = first ? first.tag : 'K1'; c.label = c.ref;
+  }
+  else if (t === 'lamp') { c.label = c.id; c.color = 'green'; }
+  else if (t === 'motor') { c.label = 'M1'; c.main = ''; c.fwd = ''; c.rev = ''; }
+  else c.label = c.id;
+  return c;
+}
+function bbox(c) {
+  if (c.type === 'L' || c.type === 'N') return { x0: c.x - 26, x1: c.x + 26, y0: c.y - 14, y1: c.y + 14 };
+  if (c.type === 'motor') return { x0: c.x - 34, x1: c.x + 34, y0: c.y - 34, y1: c.y + 50 };
+  return { x0: c.x - 26, x1: c.x + 30, y0: c.y - 30, y1: c.y + 30 };
+}
+function fit() {
+  var r = $('#cwrap').getBoundingClientRect();
+  var comps = app.circ.comps, x0 = 0, y0 = 0, x1 = 400, y1 = 300;
+  if (comps.length) {
+    x0 = 1e9; y0 = 1e9; x1 = -1e9; y1 = -1e9;
+    comps.forEach(function (c) { var b = bbox(c); x0 = Math.min(x0, b.x0 - 60); x1 = Math.max(x1, b.x1 + 40); y0 = Math.min(y0, b.y0 - 10); y1 = Math.max(y1, b.y1 + 10); });
+  }
+  var w = Math.max(300, x1 - x0), h = Math.max(240, y1 - y0);
+  var k = Math.max(w / Math.max(r.width, 1), h / Math.max(r.height, 1));
+  app.view = { x: x0 - (r.width * k - w) / 2, y: y0 - (r.height * k - h) / 2, w: r.width * k, h: r.height * k };
+}
+function toSvg(e) {
+  var r = svg.getBoundingClientRect(), k = app.view.w / Math.max(r.width, 1);
+  return { x: app.view.x + (e.clientX - r.left) * k, y: app.view.y + (e.clientY - r.top) * k, k: k };
+}
+function zoom(f, cx, cy) {
+  var v = app.view; cx = cx == null ? v.x + v.w / 2 : cx; cy = cy == null ? v.y + v.h / 2 : cy;
+  var nw = v.w * f, nh = v.h * f;
+  app.view = { x: cx - (cx - v.x) * f, y: cy - (cy - v.y) * f, w: nw, h: nh };
+}
+
+var COL = { L: '#f97316', N: '#38bdf8', S: '#ef4444', '': '#64748b' };
+function line(x1, y1, x2, y2, col, w, extra) { return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + col + '" stroke-width="' + (w || 2) + '" stroke-linecap="round" ' + (extra || '') + '/>'; }
+function txt(x, y, s, col, anchor, size) { return '<text x="' + x + '" y="' + y + '" fill="' + (col || '#cbd5e1') + '" font-size="' + (size || 12) + '" text-anchor="' + (anchor || 'end') + '" style="direction:ltr;unicode-bidi:plaintext">' + esc(s) + '</text>'; }
+
+function drawComp(c, netOf) {
+  var st = app.st, t = c.type, s = '', selected = app.sel === c.id;
+  var nz = function (term) { return COL[netOf(c.id + '.' + term)] || COL['']; };
+  if (t === 'L' || t === 'N') {
+    var col = t === 'L' ? COL.L : COL.N;
+    s += line(-24, 0, 24, 0, col, 5);
+    s += txt(0, t === 'L' ? -9 : 20, c.label || t, col, 'middle', 13);
+  } else if (t === 'motor') {
+    var ms = st.motor[c.id] || { dir: 0 }, a = app.ang[c.id] || 0;
+    s += '<circle r="28" fill="#1e293b" stroke="' + (ms.fault ? '#ef4444' : (ms.dir ? '#22c55e' : '#64748b')) + '" stroke-width="3"/>';
+    s += '<g transform="rotate(' + a.toFixed(1) + ')">' + line(-18, 0, 18, 0, '#94a3b8', 4) + line(0, -18, 0, 18, '#94a3b8', 4) + '</g>';
+    s += '<circle r="9" fill="#0f172a" stroke="#64748b"/>' + txt(0, 4, 'M', '#e2e8f0', 'middle', 11);
+    var mt = ms.fault ? 'خطأ: أمام وعكس معًا' : (ms.dir ? ((ms.dir > 0 ? 'أمام' : 'عكس') + (ms.mode === 'star' ? ' (نجمة)' : ms.mode === 'delta' ? ' (دلتا)' : '')) : 'واقف');
+    s += txt(0, 46, (c.label || 'M') + ' - ' + mt, ms.dir ? '#86efac' : '#94a3b8', 'middle', 12);
+  } else {
+    var closed = E.isClosed(c, st), eng = st.eng[c.id];
+    var ca = nz('a'), cb = nz('b');
+    s += line(0, -30, 0, -12, ca, 2) + line(0, 12, 0, 30, cb, 2);
+    if (t === 'pbno' || t === 'pbnc' || t === 'cno' || t === 'cnc' || t === 'sel' || t === 'estop' || t === 'ol') {
+      var bc = closed ? '#4ade80' : '#cbd5e1';
+      s += line(0, -12, 0, -12, bc, 1) + '<circle cx="0" cy="-12" r="2.5" fill="#94a3b8"/><circle cx="0" cy="12" r="2.5" fill="#94a3b8"/>';
+      s += closed ? line(0, 12, 0, -12, bc, 3) : line(0, 12, -11, -8, bc, 3);
+      if (t === 'pbnc' || t === 'cnc' || t === 'estop' || t === 'ol') s += line(-8, -2, 8, -8, '#94a3b8', 1.5);
+      if (t === 'pbno' || t === 'pbnc') {
+        var pr = st.sw[c.id], dx = pr ? 14 : 20;
+        s += line(2, 0, dx, 0, '#94a3b8', 1.5, 'stroke-dasharray="3 2"') + '<rect x="' + dx + '" y="-8" width="6" height="16" rx="2" fill="' + (t === 'pbno' ? '#16a34a' : '#dc2626') + '"/>';
+      } else if (t === 'estop') {
+        s += line(2, 0, 16, 0, '#94a3b8', 1.5, 'stroke-dasharray="3 2"') + '<circle cx="22" cy="0" r="9" fill="' + (st.sw[c.id] ? '#7f1d1d' : '#dc2626') + '" stroke="#fecaca"/>';
+      } else if (t === 'sel') {
+        s += line(2, 0, 14, 0, '#94a3b8', 1.5) + '<circle cx="19" cy="0" r="6" fill="#111827" stroke="#e5e7eb"/>';
+      } else if (t === 'ol') {
+        s += '<rect x="-12" y="-14" width="24" height="28" rx="3" fill="none" stroke="' + (st.tripped[c.id] ? '#ef4444' : '#a3a3a3') + '" stroke-width="2"/>';
+      }
+    } else if (t === 'coil') {
+      s += '<rect x="-17" y="-13" width="34" height="26" rx="4" fill="' + (eng ? '#facc15' : '#1e293b') + '" stroke="#e2e8f0" stroke-width="2"/>' + txt(0, 4, c.tag || '?', eng ? '#111' : '#e2e8f0', 'middle', 12);
+    } else if (t === 'ton') {
+      var tm = st.timers[c.id] || { acc: 0 }, pct = Math.max(0, Math.min(1, (Number(c.delay) || 1) ? tm.acc / (Number(c.delay) || 1) : 0));
+      s += '<rect x="-20" y="-15" width="40" height="30" rx="4" fill="' + (eng || st.out[c.tag] ? '#fde68a' : '#1e293b') + '" stroke="#e2e8f0" stroke-width="2"/>' + txt(0, -2, c.tag || '?', eng || st.out[c.tag] ? '#111' : '#e2e8f0', 'middle', 11) +
+        txt(0, 9, (c.mode === 'off' ? 'OFF ' : '') + (c.delay || 0) + 's', '#94a3b8', 'middle', 9) +
+        '<rect x="-16" y="11" width="' + (32 * pct).toFixed(1) + '" height="3" fill="#f59e0b"/>';
+    } else if (t === 'lamp') {
+      var lc = { green: '#22c55e', red: '#ef4444', yellow: '#eab308', blue: '#38bdf8' }[c.color] || '#22c55e';
+      if (eng) s += '<circle r="21" fill="' + lc + '" opacity=".3"/>';
+      s += '<circle r="13" fill="' + (eng ? lc : '#1e293b') + '" stroke="#e2e8f0" stroke-width="2"/>' + line(-8, -8, 8, 8, eng ? '#111' : '#94a3b8', 1.5) + line(8, -8, -8, 8, eng ? '#111' : '#94a3b8', 1.5);
+    }
+    var lbl = c.label || c.tag || c.ref || '';
+    if (t === 'cno' || t === 'cnc') s += txt(18, 4, lbl, '#cbd5e1', 'start', 12);
+    else if (t === 'pbno' || t === 'pbnc' || t === 'estop' || t === 'sel') s += txt(-18, 4, lbl, '#cbd5e1', 'end', 12);
+    else if (!((t === 'coil') && lbl === c.tag)) s += txt(-20, 4, lbl, '#cbd5e1', 'end', 12);
+  }
+  var bb = bbox(c);
+  var hl = selected ? '<rect x="' + (bb.x0 - c.x) + '" y="' + (bb.y0 - c.y) + '" width="' + (bb.x1 - bb.x0) + '" height="' + (bb.y1 - bb.y0) + '" fill="none" stroke="#f59e0b" stroke-dasharray="4 3" rx="6"/>' : '';
+  var dots = '';
+  Object.keys(E.TYPES[t].term).forEach(function (k) {
+    var d = E.TYPES[t].term[k], isStart = app.wireStart === c.id + '.' + k;
+    dots += '<circle cx="' + d[0] + '" cy="' + d[1] + '" r="' + (app.tool === 'wire' ? 6 : 3.2) + '" fill="' + (isStart ? '#f59e0b' : '#0b1220') + '" stroke="' + (app.tool === 'wire' ? '#f59e0b' : '#94a3b8') + '" stroke-width="1.5"/>';
+  });
+  return '<g transform="translate(' + c.x + ',' + c.y + ')">' + s + hl + dots + '</g>';
+}
+
+function drawCircuit() {
+  var v = app.view, st = app.st, circ = app.circ;
+  var netOf = E.nets(circ, st), out = '';
+  // grid
+  out += '<defs><pattern id="gp" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.8" fill="#1e293b"/></pattern></defs>';
+  out += '<rect x="' + (v.x - 2000) + '" y="' + (v.y - 2000) + '" width="' + (v.w + 4000) + '" height="' + (v.h + 4000) + '" fill="url(#gp)"/>';
+  circ.wires.forEach(function (w, i) {
+    var pts = route(w.a, w.b); if (!pts) return;
+    var n = netOf(w.a), col = COL[n] || COL[''], sel = app.selWire === i;
+    out += '<polyline points="' + pts.map(function (p) { return p.x + ',' + p.y; }).join(' ') + '" fill="none" stroke="' + (sel ? '#fff' : col) + '" stroke-width="' + (sel ? 4 : (n ? 3 : 2)) + '" stroke-linejoin="round"/>';
+  });
+  circ.comps.forEach(function (c) { out += drawComp(c, netOf); });
+  svg.setAttribute('viewBox', v.x + ' ' + v.y + ' ' + v.w + ' ' + v.h);
+  svg.innerHTML = out;
+}
+
+function hitComp(p) {
+  for (var i = app.circ.comps.length - 1; i >= 0; i--) {
+    var c = app.circ.comps[i], b = bbox(c);
+    if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return c;
+  }
+  return null;
+}
+function hitTerm(p, rad) {
+  var best = null, bd = rad;
+  app.circ.comps.forEach(function (c) {
+    Object.keys(E.TYPES[c.type].term).forEach(function (k) {
+      var d = E.TYPES[c.type].term[k], dx = c.x + d[0] - p.x, dy = c.y + d[1] - p.y, dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < bd) { bd = dist; best = c.id + '.' + k; }
+    });
+  });
+  return best;
+}
+function distSeg(p, a, b) {
+  var dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l)) : 0;
+  var x = a.x + t * dx, y = a.y + t * dy; return Math.hypot(p.x - x, p.y - y);
+}
+function hitWire(p, rad) {
+  for (var i = app.circ.wires.length - 1; i >= 0; i--) {
+    var pts = route(app.circ.wires[i].a, app.circ.wires[i].b); if (!pts) continue;
+    for (var j = 0; j < pts.length - 1; j++) if (distSeg(p, pts[j], pts[j + 1]) < rad) return i;
+  }
+  return -1;
+}
+var INTERACT = { pbno: 1, pbnc: 1, sel: 1, estop: 1, ol: 1 };
+
+var ptrs = {}, pinch = null;
+function ptrCount() { return Object.keys(ptrs).length; }
+function pinchDist() { var k = Object.keys(ptrs), a = ptrs[k[0]], b = ptrs[k[1]]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; }
+svg.addEventListener('pointerdown', function (e) {
+  e.preventDefault();
+  ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
+  if (ptrCount() === 2) {
+    if (app.pressId) { E.press(app.circ, app.st, app.pressId, false); app.pressId = null; }
+    app.drag = null; app.pan = null; var pd = pinchDist(); pinch = { d0: pd.d, v: { x: app.view.x, y: app.view.y, w: app.view.w, h: app.view.h } }; return;
+  }
+  if (ptrCount() > 2) return;
+  var p = toSvg(e), c;
+  try { svg.setPointerCapture(e.pointerId); } catch (x) { }
+  if (app.mode === 'run') {
+    c = hitComp(p);
+    if (c && INTERACT[c.type]) { app.pressId = c.id; E.press(app.circ, app.st, c.id, true); }
+    else app.pan = { sx: e.clientX, sy: e.clientY, vx: app.view.x, vy: app.view.y, k: p.k };
+    return;
+  }
+  if (app.place) {
+    snap(); var nc = newComp(app.place, Math.round(p.x / 10) * 10, Math.round(p.y / 10) * 10);
+    app.circ.comps.push(nc); app.sel = nc.id; app.selWire = -1; app.place = null; setTool('select'); renderProps(); changed(); return;
+  }
+  if (app.tool === 'wire') {
+    var t = hitTerm(p, 16 * p.k / 1);
+    if (t) {
+      if (!app.wireStart) app.wireStart = t;
+      else if (app.wireStart !== t) {
+        var dup = app.circ.wires.some(function (w) { return (w.a === app.wireStart && w.b === t) || (w.a === t && w.b === app.wireStart); });
+        if (!dup) { snap(); app.circ.wires.push({ a: app.wireStart, b: t }); changed(); }
+        app.wireStart = null;
+      } else app.wireStart = null;
+    } else app.wireStart = null;
+    return;
+  }
+  c = hitComp(p);
+  if (c) {
+    app.sel = c.id; app.selWire = -1; renderProps();
+    app.drag = { id: c.id, ox: p.x - c.x, oy: p.y - c.y, moved: false };
+  } else {
+    var wi = hitWire(p, 7 * p.k);
+    app.sel = null; app.selWire = wi; renderProps();
+    if (wi < 0) app.pan = { sx: e.clientX, sy: e.clientY, vx: app.view.x, vy: app.view.y, k: p.k };
+  }
+});
+svg.addEventListener('pointermove', function (e) {
+  if (ptrs[e.pointerId]) ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
+  if (pinch && ptrCount() === 2) {
+    var pd = pinchDist(), r = svg.getBoundingClientRect(), f = pinch.d0 / pd.d, v = pinch.v;
+    var cx = v.x + (pd.mx - r.left) / r.width * v.w, cy = v.y + (pd.my - r.top) / r.width * v.w;
+    app.view = { x: cx - (cx - v.x) * f, y: cy - (cy - v.y) * f, w: v.w * f, h: v.h * f }; return;
+  }
+  if (app.drag) {
+    var p = toSvg(e), c = getComp(app.drag.id); if (!c) return;
+    if (!app.drag.moved) { snap(); app.drag.moved = true; }
+    c.x = Math.round((p.x - app.drag.ox) / 10) * 10; c.y = Math.round((p.y - app.drag.oy) / 10) * 10;
+  } else if (app.pan) {
+    app.view.x = app.pan.vx - (e.clientX - app.pan.sx) * app.pan.k;
+    app.view.y = app.pan.vy - (e.clientY - app.pan.sy) * app.pan.k;
+  }
+});
+function endPtr(e) {
+  if (e && e.pointerId != null) { delete ptrs[e.pointerId]; if (ptrCount() < 2) pinch = null; }
+  if (app.pressId) { E.press(app.circ, app.st, app.pressId, false); app.pressId = null; }
+  if (app.drag && app.drag.moved) changed();
+  app.drag = null; app.pan = null;
+}
+svg.addEventListener('pointerup', endPtr); svg.addEventListener('pointercancel', endPtr);
+svg.addEventListener('wheel', function (e) {
+  e.preventDefault(); var p = toSvg(e); zoom(e.deltaY > 0 ? 1.12 : 0.89, p.x, p.y);
+}, { passive: false });
+
+function setTool(t) {
+  app.tool = t === 'wire' ? 'wire' : 'select'; app.wireStart = null;
+  if (t !== 'select' && t !== 'wire') app.place = t; else if (t !== 'place') app.place = null;
+  $('#wireBtn').classList.toggle('on', app.tool === 'wire');
+  $$('#palette button').forEach(function (b) { b.classList.toggle('on', b.dataset.place === app.place); });
+  updateHelp();
+}
+$('#palette').addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  if (app.mode === 'run') setMode('edit');
+  var t = b.dataset.place; app.tool = 'select'; app.place = app.place === t ? null : t; app.wireStart = null;
+  $('#wireBtn').classList.remove('on');
+  $$('#palette button').forEach(function (x) { x.classList.toggle('on', x.dataset.place === app.place); }); updateHelp();
+});
+$('#wireBtn').addEventListener('click', function () {
+  if (app.mode === 'run') setMode('edit');
+  app.place = null; setTool(app.tool === 'wire' ? 'select' : 'wire');
+});
+function setMode(m) {
+  app.mode = m; $('#modeBtn').textContent = m === 'edit' ? 'وضع: تعديل (اضغط للتشغيل)' : 'وضع: تشغيل (اضغط للتعديل)';
+  $('#modeBtn').classList.toggle('on', m === 'run');
+  if (m === 'run') { app.place = null; app.tool = 'select'; app.wireStart = null; $('#wireBtn').classList.remove('on'); $$('#palette button').forEach(function (x) { x.classList.remove('on'); }); }
+  updateHelp();
+}
+$('#modeBtn').addEventListener('click', function () { setMode(app.mode === 'edit' ? 'run' : 'edit'); });
+function updateHelp() {
+  var h;
+  if (app.mode === 'run') h = '<b>وضع التشغيل:</b> اضغط الأزرار والمفاتيح على الرسم نفسه (الزر بيتضغط طول ما إيدك عليه). اضغط الأوفرلود عشان يفصل أو يرجع.';
+  else if (app.place) h = 'دوس على مكان في الرسمة عشان تحط: <b>' + esc(E.TYPES[app.place].name) + '</b>';
+  else if (app.tool === 'wire') h = 'اضغط على نقطة توصيل (دايرة) وبعدين على نقطة تانية عشان توصلهم بسلك.';
+  else h = '<b>وضع التعديل:</b> اختار قطعة من فوق وحطها، أو اسحب القطع عشان تحركها. استخدم «وصل سلك» للتوصيل. الأسلاك الحمرا فيها فاز L والزرقا نيوترال N.';
+  $('#chelp').innerHTML = h;
+}
+$('#undoBtn').addEventListener('click', function () {
+  if (!app.undo.length) return toast('مفيش حاجة تتراجع عنها');
+  app.circ = JSON.parse(app.undo.pop()); app.sel = null; app.selWire = -1; resetSim(); renderProps(); changed();
+});
+function deleteSel() {
+  if (app.sel) {
+    snap(); var id = app.sel;
+    app.circ.comps = app.circ.comps.filter(function (c) { return c.id !== id; });
+    app.circ.wires = app.circ.wires.filter(function (w) { return w.a.split('.')[0] !== id && w.b.split('.')[0] !== id; });
+    app.sel = null; renderProps(); changed(); resetSimKeep();
+  } else if (app.selWire >= 0) { snap(); app.circ.wires.splice(app.selWire, 1); app.selWire = -1; changed(); }
+  else toast('اختار قطعة أو سلك الأول');
+}
+function resetSimKeep() { /* keep switch states, drop stale outputs */ var o = E.newState(); o.sw = app.st.sw; o.tripped = app.st.tripped; app.st = o; }
+$('#delBtn').addEventListener('click', deleteSel);
+document.addEventListener('keydown', function (e) {
+  if (app.tab !== 'circuit' || app.mode !== 'edit') return;
+  if ((e.key === 'Delete' || e.key === 'Backspace') && !/INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) { e.preventDefault(); deleteSel(); }
+});
+$('#zoomIn').addEventListener('click', function () { zoom(0.8); });
+$('#zoomOut').addEventListener('click', function () { zoom(1.25); });
+$('#fitBtn').addEventListener('click', fit);
+$('#clearBtn').addEventListener('click', function () {
+  if (!app.circ.comps.length || confirm('تمسح الدائرة كلها؟')) { snap(); app.circ = E.emptyCircuit(); app.sel = null; resetSim(); renderProps(); changed(); }
+});
+
+/* properties */
+function field(label, key, val, type, opts) {
+  var h = '<label class="f">' + label + '</label>';
+  if (opts) return h + '<select data-k="' + key + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(val) === String(o[0]) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
+  return h + '<input data-k="' + key + '" type="' + (type || 'text') + '" value="' + esc(val == null ? '' : val) + '"' + (type === 'number' ? ' step="0.5" min="0"' : '') + (key === 'ref' ? ' list="tagl"' : '') + '>';
+}
+function renderProps() {
+  var box = $('#props'), c = app.sel ? getComp(app.sel) : null;
+  if (!c) {
+    box.innerHTML = '<h2>الخصائص</h2><div class="hint">' + (app.selWire >= 0 ? 'سلك محدد. اضغط «حذف المحدد» لو عايز تشيله.' : 'اختار قطعة من الدائرة عشان تعدّل خصائصها.') + '</div>'; return;
+  }
+  var h = '<h2>' + esc(E.TYPES[c.type].name) + '</h2>', t = c.type;
+  var tagList = app.circ.comps.filter(function (k) { return k.tag; }).map(function (k) { return '<option value="' + esc(k.tag) + '">'; }).join('');
+  h += '<datalist id="tagl">' + tagList + '</datalist>';
+  if (t !== 'L' && t !== 'N') h += field('الاسم الظاهر', 'label', c.label);
+  if (t === 'coil') h += field('اسم الملف (Tag)', 'tag', c.tag);
+  if (t === 'ton') h += field('اسم التايمر (Tag)', 'tag', c.tag) + field('زمن التأخير بالثواني', 'delay', c.delay, 'number') + field('النوع', 'mode', c.mode, null, [['on', 'تأخير توصيل (On-delay)'], ['off', 'تأخير فصل (Off-delay)']]);
+  if (t === 'cno' || t === 'cnc') h += field('تابع لأنهي ملف/تايمر', 'ref', c.ref);
+  if (t === 'lamp') h += field('اللون', 'color', c.color, null, [['green', 'أخضر'], ['red', 'أحمر'], ['yellow', 'أصفر'], ['blue', 'أزرق']]);
+  if (t === 'motor') h += field('ملف رئيسي مطلوب (اختياري)', 'main', c.main) + field('ملفات أمام (فاصلة بينهم)', 'fwd', c.fwd) + field('ملفات عكس', 'rev', c.rev) + field('ملف النجمة (اختياري)', 'starTag', c.starTag) + field('ملف الدلتا (اختياري)', 'deltaTag', c.deltaTag);
+  if (INTERACT[t] && t !== 'ol' || t === 'ol') h += '<div class="hint" style="margin-top:8px">في وضع التشغيل اضغط عليه مباشرة.</div>';
+  h += '<div class="bar" style="margin-top:8px"><button class="b r" id="pdel">حذف</button><button class="b" id="pdup">تكرار</button></div>';
+  box.innerHTML = h;
+  $$('[data-k]', box).forEach(function (el) {
+    el.addEventListener('change', function () {
+      snap(); var k = el.dataset.k, v = el.value;
+      if (k === 'delay') v = Math.max(0, Number(v) || 0);
+      if (k === 'ref' && c.label === c.ref) c.label = v;
+      if (k === 'tag' && c.label === c.tag) c.label = v;
+      c[k] = v; changed(); resetSimKeep(); renderProps();
+    });
+  });
+  $('#pdel').onclick = deleteSel;
+  $('#pdup').onclick = function () { snap(); var n = clone(c); n.id = E.nextId(app.circ, PFX[c.type] || 'X'); n.x += 40; n.y += 20; if (n.tag) { n.tag = freeTag(n.tag.replace(/\d+$/, '')); if (c.label === c.tag) n.label = n.tag; } app.circ.comps.push(n); app.sel = n.id; renderProps(); changed(); };
+}
+function circuitStatus() {
+  var st = app.st, h = '', msgs = E.validateCircuit(app.circ);
+  if (st.short) h += '<div class="msg bad">⚠ ماس كهربي (short): الفاز L متوصل بالنيوترال N من غير حمل!</div>';
+  if (st.unstable) h += '<div class="msg bad">⚠ الدائرة مش مستقرة (ملف بيفصل نفسه)</div>';
+  Object.keys(st.motor).forEach(function (id) { if (st.motor[id].fault) h += '<div class="msg bad">⚠ الموتور واخد أمام وعكس مع بعض. اعمل إنترلوك.</div>'; });
+  msgs.forEach(function (m) { h += '<div class="msg">• ' + esc(m) + '</div>'; });
+  var on = Object.keys(st.out).filter(function (k) { return st.out[k]; });
+  h += '<div style="margin-top:6px">شغّال دلوقتي: ' + (on.length ? on.map(function (k) { return '<span class="badge on">' + esc(k) + '</span>'; }).join(' ') : '<span class="hint">لا حاجة</span>') + '</div>';
+  var el = $('#cstatus'); if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; }
+}
+
+/* =====================================================
+   PLC EDITOR
+   ===================================================== */
+function plcInfoText() { return 'الـ PLC شغال (Scan كل 20 ملي ثانية). الأزرار من «اللوحة الواقعية» (وضع PLC) أو اضغط على مدخل في الجدول اللي على الجنب.'; }
+function listAt(ri, path) {
+  var r = app.prog.rungs[ri], arr = r.logic, i = 0;
+  if (path.length === 1) return { list: arr, idx: path[0] };
+  var g = arr[path[0]]; return { list: g.rows[path[1]], idx: path[2] };
+}
+function elLabel(it) {
+  if (it.t === 'NO') return '┤ ' + it.a + ' ├';
+  if (it.t === 'NC') return '┤/ ' + it.a + ' ├';
+  return it.t;
+}
+function outLabel(o) {
+  if (o.t === 'OUT') return '( ' + o.a + ' )';
+  if (o.t === 'SET') return '(S) ' + o.a;
+  if (o.t === 'RST') return '(R) ' + o.a;
+  if (o.t === 'TON') return 'TON ' + o.a + ' ' + (o.preset || 0) + 's';
+  if (o.t === 'TOF') return 'TOF ' + o.a + ' ' + (o.preset || 0) + 's';
+  if (o.t === 'CTU') return 'CTU ' + o.a + ' =' + (o.preset || 0);
+  return o.t + ' ' + o.a;
+}
+function renderPlc(force) {
+  var box = $('#rungs');
+  if (!force && box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
+  var st = app.plst, h = '';
+  app.prog.rungs.forEach(function (r, ri) {
+    var pw = E.evalItems(r.logic || [], st);
+    h += '<div class="rung' + (pw ? ' pw' : '') + '"><div class="rh"><span class="no">' + (ri + 1) + '</span><input data-ri="' + ri + '" data-cm="1" value="' + esc(r.comment || '') + '" placeholder="تعليق على السطر">' +
+      '<button class="b" data-act="up" data-ri="' + ri + '">↑</button><button class="b" data-act="down" data-ri="' + ri + '">↓</button><button class="b r" data-act="delrung" data-ri="' + ri + '">حذف</button></div>';
+    h += '<div class="lad"><div class="rail"></div><div class="wire' + (pw ? ' on' : '') + '"></div>';
+    (r.logic || []).forEach(function (it, ii) {
+      if (it.t === 'OR') {
+        var gon = E.evalItems([it], st);
+        h += '<div class="grp">';
+        it.rows.forEach(function (row, rr) {
+          h += '<div class="gr">';
+          row.forEach(function (e2, ei) {
+            h += '<button class="el' + (E.evalItems([e2], st) ? ' on' : '') + '" data-act="edit" data-ri="' + ri + '" data-p="' + ii + ',' + rr + ',' + ei + '">' + esc(elLabel(e2)) + '</button><div class="wire' + (E.evalItems([e2], st) ? ' on' : '') + '"></div>';
+          });
+          h += '<button class="mini" data-act="addin" data-ri="' + ri + '" data-p="' + ii + ',' + rr + '">+</button></div>';
+        });
+        h += '<button class="mini" data-act="addrow" data-ri="' + ri + '" data-p="' + ii + '">+ فرع</button></div><div class="wire' + (gon ? ' on' : '') + '"></div>';
+      } else {
+        var on = E.evalItems([it], st);
+        h += '<button class="el' + (on ? ' on' : '') + '" data-act="edit" data-ri="' + ri + '" data-p="' + ii + '">' + esc(elLabel(it)) + '</button><div class="wire' + (on ? ' on' : '') + '"></div>';
+      }
+    });
+    h += '<button class="mini" data-act="addel" data-ri="' + ri + '">+ تلامس</button><button class="mini" data-act="addor" data-ri="' + ri + '" style="margin-inline-start:4px">+ فرع موازي</button><div class="wire' + (pw ? ' on' : '') + '" style="flex:1;min-width:20px"></div>';
+    h += '<div style="display:flex;flex-direction:column;gap:4px">';
+    (r.outs || []).forEach(function (o, oi) {
+      var oon = o.t === 'OUT' ? E.readBit(st, o.a) : (o.t === 'TON' || o.t === 'TOF' || o.t === 'CTU') ? E.readBit(st, o.a) : pw;
+      h += '<button class="el out' + (oon ? ' on' : '') + '" data-act="editout" data-ri="' + ri + '" data-p="' + oi + '">' + esc(outLabel(o)) + '</button>';
+    });
+    h += '<button class="mini" data-act="addout" data-ri="' + ri + '">+ مخرج</button></div><div class="wire' + (pw ? ' on' : '') + '"></div><div class="rail"></div></div></div>';
+  });
+  if (!app.prog.rungs.length) h = '<div class="hint card">مفيش سطور. اضغط «سطر Ladder جديد».</div>';
+  box.innerHTML = h;
+  renderMon();
+}
+function renderMon() {
+  var st = app.plst, h = '<div class="card"><h2>المداخل</h2>';
+  IO_IN.forEach(function (d) { h += '<div class="mrow"><button data-in="' + d[0] + '"><span><span class="led' + (st.I[d[0]] ? ' on' : '') + '"></span>' + d[0] + '</span><span class="hint">' + esc(d[1]) + '</span></button></div>'; });
+  h += '</div><div class="card"><h2>المخارج</h2>';
+  IO_OUT.forEach(function (d) { h += '<div class="mrow"><span><span class="led' + (st.Q[d[0]] ? ' on' : '') + '"></span>' + d[0] + '</span><span class="hint">' + esc(d[1]) + '</span></div>'; });
+  var mk = Object.keys(st.M), tk = Object.keys(st.T), ck = Object.keys(st.C);
+  if (mk.length || tk.length || ck.length) {
+    h += '</div><div class="card"><h2>ذاكرة وتايمرات وعدادات</h2>';
+    mk.forEach(function (k) { h += '<div class="mrow"><span><span class="led' + (st.M[k] ? ' on' : '') + '"></span>' + k + '</span></div>'; });
+    tk.forEach(function (k) { h += '<div class="mrow"><span><span class="led' + (st.T[k].dn ? ' on' : '') + '"></span>' + k + '</span><span class="hint">' + (st.T[k].acc / 1000).toFixed(1) + ' ث</span></div>'; });
+    ck.forEach(function (k) { h += '<div class="mrow"><span><span class="led' + (st.C[k].dn ? ' on' : '') + '"></span>' + k + '</span><span class="hint">العدّ ' + st.C[k].acc + '</span></div>'; });
+  }
+  h += '</div><div class="hint card">ملحوظة: زر الإيقاف والطوارئ والأوفرلود موصلين NC، فمدخلهم = 1 في الوضع الطبيعي. فالمنطق بيستخدم تلامس NO (┤ ├) عليهم.</div>';
+  var m = $('#mon'); if (m.dataset.h !== h) { m.innerHTML = h; m.dataset.h = h; }
+}
+$('#mon').addEventListener('click', function (e) {
+  var b = e.target.closest('button[data-in]'); if (!b) return;
+  var k = b.dataset.in; app.plst.I[k] = !app.plst.I[k]; $('#mon').dataset.h = '';
+});
+function newEl() { return { t: 'NO', a: 'I0.0' }; }
+function openEditor(ri, path, isOut) {
+  var it = isOut ? app.prog.rungs[ri].outs[path[0]] : (function () { var l = listAt(ri, path); return l.list[l.idx]; })();
+  var h = '<h2>' + (isOut ? 'تعديل المخرج' : 'تعديل التلامس') + '</h2><label class="f">النوع</label><select id="ed_t">';
+  var types = isOut ? [['OUT', 'OUT ملف عادي'], ['SET', 'SET تثبيت'], ['RST', 'RST تصفير (مخرج/عداد/تايمر)'], ['TON', 'TON تأخير توصيل'], ['TOF', 'TOF تأخير فصل'], ['CTU', 'CTU عدّاد تصاعدي']] : [['NO', 'NO مفتوح (┤ ├)'], ['NC', 'NC مقفول (┤/ ├)']];
+  h += types.map(function (t) { return '<option value="' + t[0] + '"' + (it.t === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select>';
+  h += '<label class="f">العنوان (مثال I0.0 أو Q0.0 أو M0.0 أو T1 أو C1)</label><input id="ed_a" list="addrs" value="' + esc(it.a) + '">';
+  if (isOut) h += '<div id="ed_pw"><label class="f">القيمة المسبقة (ثواني للتايمر / عدد للعدّاد)</label><input id="ed_p" type="number" step="0.5" min="0" value="' + (it.preset || 0) + '"></div>';
+  h += '<div class="msg bad" id="ed_err"></div><div class="bar" style="margin-top:10px"><button class="b g" id="ed_ok">حفظ</button><button class="b r" id="ed_del">حذف</button><button class="b" id="ed_x">إلغاء</button></div>';
+  $('#mbody').innerHTML = h; $('#modal').classList.add('on');
+  function togg() { if (isOut) $('#ed_pw').style.display = /TON|TOF|CTU/.test($('#ed_t').value) ? '' : 'none'; }
+  togg(); $('#ed_t').onchange = togg;
+  $('#ed_x').onclick = function () { $('#modal').classList.remove('on'); };
+  $('#ed_ok').onclick = function () {
+    var a = $('#ed_a').value.trim().toUpperCase(), t = $('#ed_t').value, p = E.parseAddr(a);
+    if (!p) { $('#ed_err').textContent = 'عنوان غلط. استخدم شكل زي I0.0 أو Q0.1 أو M0.0 أو T1 أو C1'; return; }
+    if (isOut) {
+      if ((t === 'TON' || t === 'TOF') && p.k !== 'T') { $('#ed_err').textContent = 'التايمر لازم عنوانه T مثل T1'; return; }
+      if (t === 'CTU' && p.k !== 'C') { $('#ed_err').textContent = 'العدّاد لازم عنوانه C مثل C1'; return; }
+      if ((t === 'OUT' || t === 'SET') && (p.k === 'I' || p.k === 'T' || p.k === 'C')) { $('#ed_err').textContent = 'المخرج لازم يكون Q أو M'; return; }
+      it.t = t; it.a = p.key; if (/TON|TOF|CTU/.test(t)) it.preset = Math.max(0, Number($('#ed_p').value) || 0); else delete it.preset;
+    } else { it.t = t; it.a = p.key; }
+    $('#modal').classList.remove('on'); dirty(); renderPlc(true);
+  };
+  $('#ed_del').onclick = function () {
+    if (isOut) app.prog.rungs[ri].outs.splice(path[0], 1);
+    else {
+      var l = listAt(ri, path); l.list.splice(l.idx, 1);
+      if (path.length === 3) { var g = app.prog.rungs[ri].logic[path[0]]; g.rows = g.rows.filter(function (r) { return r.length; }); if (!g.rows.length) app.prog.rungs[ri].logic.splice(path[0], 1); }
+    }
+    $('#modal').classList.remove('on'); dirty(); renderPlc(true);
+  };
+}
+$('#rungs').addEventListener('click', function (e) {
+  var b = e.target.closest('button[data-act]'); if (!b) return;
+  var act = b.dataset.act, ri = Number(b.dataset.ri), r = app.prog.rungs[ri], p = b.dataset.p ? b.dataset.p.split(',').map(Number) : [];
+  if (act === 'edit') openEditor(ri, p, false);
+  else if (act === 'editout') openEditor(ri, p, true);
+  else if (act === 'addel') { r.logic.push(newEl()); dirty(); renderPlc(true); openEditor(ri, [r.logic.length - 1], false); }
+  else if (act === 'addor') { r.logic.push({ t: 'OR', rows: [[{ t: 'NO', a: 'I0.0' }], [{ t: 'NO', a: 'M0.0' }]] }); dirty(); renderPlc(true); }
+  else if (act === 'addin') { var g = r.logic[p[0]]; g.rows[p[1]].push(newEl()); dirty(); renderPlc(true); openEditor(ri, [p[0], p[1], g.rows[p[1]].length - 1], false); }
+  else if (act === 'addrow') { r.logic[p[0]].rows.push([newEl()]); dirty(); renderPlc(true); }
+  else if (act === 'addout') { r.outs.push({ t: 'OUT', a: 'Q0.0' }); dirty(); renderPlc(true); openEditor(ri, [r.outs.length - 1], true); }
+  else if (act === 'delrung') { if (confirm('تحذف السطر ده؟')) { app.prog.rungs.splice(ri, 1); dirty(); renderPlc(true); } }
+  else if (act === 'up' && ri > 0) { var x = app.prog.rungs.splice(ri, 1)[0]; app.prog.rungs.splice(ri - 1, 0, x); dirty(); renderPlc(true); }
+  else if (act === 'down' && ri < app.prog.rungs.length - 1) { var y = app.prog.rungs.splice(ri, 1)[0]; app.prog.rungs.splice(ri + 1, 0, y); dirty(); renderPlc(true); }
+});
+$('#rungs').addEventListener('input', function (e) {
+  if (e.target.dataset.cm) { app.prog.rungs[Number(e.target.dataset.ri)].comment = e.target.value; dirty(); }
+});
+$('#addRung').addEventListener('click', function () {
+  app.prog.rungs.push({ comment: '', logic: [{ t: 'NO', a: 'I0.0' }], outs: [{ t: 'OUT', a: 'Q0.0' }] }); dirty(); renderPlc(true);
+  var rs = $('#rungs'); rs.scrollTop = rs.scrollHeight;
+});
+$('#plcReset').addEventListener('click', function () { resetPlc(); buildPanel(true); renderPlc(true); toast('اتصفّر الـ PLC'); });
+(function () {
+  var o = []; ['I0.', 'Q0.', 'M0.'].forEach(function (p) { for (var i = 0; i < 8; i++) o.push(p + i); });
+  for (var t = 1; t <= 8; t++) { o.push('T' + t); o.push('C' + t); }
+  $('#addrs').innerHTML = o.map(function (a) { return '<option value="' + a + '">'; }).join('');
+})();
+
+/* =====================================================
+   PANEL
+   ===================================================== */
+var panelSig = '';
+function panelDevices() {
+  var d = { inputs: [], lamps: [], conts: [], motors: [] };
+  if (app.panelMode === 'circuit') {
+    app.circ.comps.forEach(function (c) {
+      if (c.type === 'pbno') d.inputs.push({ key: c.id, kind: 'pb', color: /(إيقاف|stop)/i.test(c.label || '') ? 'red' : 'green', label: c.label || c.id, nc: false });
+      else if (c.type === 'pbnc') d.inputs.push({ key: c.id, kind: 'pb', color: 'red', label: c.label || c.id, nc: true });
+      else if (c.type === 'sel') d.inputs.push({ key: c.id, kind: 'sel', label: c.label || c.id });
+      else if (c.type === 'estop') d.inputs.push({ key: c.id, kind: 'es', label: c.label || c.id });
+      else if (c.type === 'ol') d.inputs.push({ key: c.id, kind: 'ol', label: c.label || c.id });
+      else if (c.type === 'lamp') d.lamps.push({ key: c.id, color: c.color || 'green', label: c.label || c.id });
+      else if (c.type === 'coil' || c.type === 'ton') d.conts.push({ key: c.id, label: c.tag || c.id, timer: c.type === 'ton' });
+      else if (c.type === 'motor') d.motors.push({ key: c.id, label: c.label || 'M' });
+    });
+  } else {
+    IO_IN.forEach(function (i) { d.inputs.push({ key: i[0], kind: i[2] === 'pb' ? 'pb' : i[2] === 'nc' ? 'pb' : i[2], color: i[3] || 'black', label: i[1] + ' (' + i[0] + ')', nc: i[2] === 'nc' }); });
+    IO_OUT.forEach(function (o) { if (o[2] === 'cont') d.conts.push({ key: o[0], label: o[1], timer: false }); else d.lamps.push({ key: o[0], color: o[2], label: o[1] + ' (' + o[0] + ')' }); });
+    d.motors.push({ key: 'PLC', label: 'M1 (Q0.0 أمام / Q0.1 عكس)' });
+  }
+  return d;
+}
+var FAN = '<svg viewBox="-50 -50 100 100"><g fill="#cbd5e1"><path d="M0 0 L-14 -44 Q0 -52 14 -44Z"/><path d="M0 0 L-14 -44 Q0 -52 14 -44Z" transform="rotate(120)"/><path d="M0 0 L-14 -44 Q0 -52 14 -44Z" transform="rotate(240)"/></g><circle r="9" fill="#0f172a"/></svg>';
+function pressDev(inp, down) {
+  if (app.panelMode === 'circuit') { E.press(app.circ, app.st, inp.key, down); return; }
+  var I = app.plst.I, k = inp.key;
+  if (inp.kind === 'pb') { I[k] = inp.nc ? !down : down; }
+  else if (down) I[k] = !I[k];
+  if (down && (inp.kind === 'es' || inp.kind === 'ol') && app.panelMode === 'plc') { /* toggle handled: NC contact => value = not tripped */ }
+}
+function devPressed(inp) {
+  if (app.panelMode === 'circuit') {
+    if (inp.kind === 'ol') return !!app.st.tripped[inp.key];
+    return !!app.st.sw[inp.key];
+  }
+  var v = !!app.plst.I[inp.key];
+  if (inp.kind === 'pb') return inp.nc ? !v : v;
+  if (inp.kind === 'es' || inp.kind === 'ol') return !v;
+  return v;
+}
+function buildPanel(force) {
+  var d = panelDevices(), sig = app.panelMode + JSON.stringify(d);
+  if (!force && sig === panelSig && $('#panelbody').children.length) return;
+  panelSig = sig; app.panelDev = d;
+  var h = '<div class="panel"><h3>لوحة الأوامر (الباب)</h3><div class="devs">';
+  d.inputs.forEach(function (i, n) {
+    h += '<div class="dev">';
+    if (i.kind === 'pb') h += '<div class="pbtn ' + i.color + '" data-in="' + n + '"></div>';
+    else if (i.kind === 'es') h += '<div class="pbtn mush" data-in="' + n + '"></div>';
+    else if (i.kind === 'sel') h += '<div class="sel" data-in="' + n + '"><i></i></div>';
+    else h += '<button class="trip" data-in="' + n + '">فصل أوفرلود</button>';
+    h += '<span>' + esc(i.label) + '</span></div>';
+  });
+  h += '</div><div class="devs" style="margin-top:14px">';
+  d.lamps.forEach(function (l, n) { h += '<div class="dev"><div class="lampd ' + l.color + '" data-lp="' + n + '"></div><span>' + esc(l.label) + '</span></div>'; });
+  h += '</div></div><div class="panel"><h3>داخل اللوحة</h3><div class="devs">';
+  d.conts.forEach(function (c, n) { h += '<div class="dev"><div class="cont" data-ct="' + n + '"><b>' + esc(c.timer ? 'تايمر' : 'كونتاكتور') + '</b><i class="led2"></i><div class="plung"></div></div><span>' + esc(c.label) + '</span><small data-ctt="' + n + '"></small></div>'; });
+  if (!d.conts.length) h += '<span>مفيش كونتاكتورات</span>';
+  h += '</div></div><div class="panel"><h3>الميدان (الموتور)</h3><div class="devs">';
+  d.motors.forEach(function (m, n) { h += '<div class="dev"><div class="mot" data-mt="' + n + '"><div class="fan">' + FAN + '</div></div><span>' + esc(m.label) + '</span><b data-mtt="' + n + '"></b></div>'; });
+  if (!d.motors.length) h += '<span>مفيش موتور في الدائرة. ضيف موتور من شاشة الدائرة.</span>';
+  h += '</div></div>';
+  $('#panelbody').innerHTML = h;
+}
+$('#panelbody').addEventListener('pointerdown', function (e) {
+  var el = e.target.closest('[data-in]'); if (!el) return; e.preventDefault();
+  var inp = app.panelDev.inputs[Number(el.dataset.in)]; if (!inp) return;
+  pressDev(inp, true);
+  if (inp.kind === 'pb') { app.panelHold = inp; try { el.setPointerCapture(e.pointerId); } catch (x) { } }
+});
+function relPanel() { if (app.panelHold) { pressDev(app.panelHold, false); app.panelHold = null; } }
+$('#panelbody').addEventListener('pointerup', relPanel); $('#panelbody').addEventListener('pointercancel', relPanel);
+window.addEventListener('pointerup', relPanel);
+$$('[data-pm]').forEach(function (b) { b.addEventListener('click', function () { app.panelMode = b.dataset.pm; $$('[data-pm]').forEach(function (x) { x.classList.toggle('on', x === b); }); buildPanel(true); dirty(); }); });
+function motorInfo(i) {
+  if (app.panelMode === 'circuit') { var c = app.panelDev.motors[i]; return app.st.motor[c.key] || { dir: 0 }; }
+  var Q = app.plst.Q, f = !!Q['Q0.0'], r = !!Q['Q0.1'];
+  return { dir: f && !r ? 1 : (r && !f ? -1 : 0), fault: f && r, mode: '' };
+}
+function updatePanel() {
+  if (app.tab !== 'panel' || !app.panelDev) return;
+  var d = app.panelDev, pm = app.panelMode;
+  $$('[data-in]', $('#panelbody')).forEach(function (el) {
+    var inp = d.inputs[Number(el.dataset.in)]; if (!inp) return;
+    var pr = devPressed(inp);
+    if (inp.kind === 'pb') el.classList.toggle('p', pr);
+    else if (inp.kind === 'es') { el.classList.toggle('p', pr); }
+    else if (inp.kind === 'sel') el.firstChild.style.transform = pr ? 'rotate(60deg)' : 'rotate(-60deg)';
+    else { el.classList.toggle('on', pr); el.textContent = pr ? 'الأوفرلود فاصل (اضغط للتصفير)' : 'فصل أوفرلود'; }
+  });
+  $$('[data-lp]', $('#panelbody')).forEach(function (el) {
+    var l = d.lamps[Number(el.dataset.lp)]; if (!l) return;
+    el.classList.toggle('on', pm === 'circuit' ? !!app.st.eng[l.key] : !!app.plst.Q[l.key]);
+  });
+  $$('[data-ct]', $('#panelbody')).forEach(function (el) {
+    var c = d.conts[Number(el.dataset.ct)]; if (!c) return;
+    var on, t = '';
+    if (pm === 'circuit') { var comp = getComp(c.key); on = !!app.st.eng[c.key]; if (c.timer && app.st.timers[c.key]) t = (app.st.timers[c.key].acc).toFixed(1) + ' / ' + comp.delay + ' ث'; }
+    else on = !!app.plst.Q[c.key];
+    el.classList.toggle('on', on);
+    var tt = $('[data-ctt="' + el.dataset.ct + '"]'); if (tt) tt.textContent = t;
+  });
+  $$('[data-mt]', $('#panelbody')).forEach(function (el) {
+    var i = Number(el.dataset.mt), ms = motorInfo(i), a = app.ang['P' + i] || 0;
+    el.firstChild.style.transform = 'rotate(' + a.toFixed(1) + 'deg)'; el.classList.toggle('fault', !!ms.fault);
+    var tt = $('[data-mtt="' + i + '"]'); if (tt) tt.textContent = ms.fault ? 'خطأ: أمام وعكس معًا!' : (ms.dir ? (ms.dir > 0 ? 'شغال أمام' : 'شغال عكس') + (ms.mode === 'star' ? ' - نجمة' : ms.mode === 'delta' ? ' - دلتا' : '') : 'واقف');
+  });
+}
+
+/* =====================================================
+   EXAMPLES / FILES
+   ===================================================== */
+function renderExamples() {
+  var h = '<h2>دوائر تحكم كلاسيك</h2><div class="grid">';
+  X.circuits.forEach(function (e) { h += '<div class="card"><b>' + esc(e.name) + '</b><p class="hint">' + esc(e.note) + '</p><button class="b g" data-exc="' + e.id + '">فتح في المحرر</button></div>'; });
+  h += '</div><h2 style="margin-top:14px">برامج PLC (Ladder)</h2><div class="grid">';
+  X.plc.forEach(function (e) { h += '<div class="card"><b>' + esc(e.name) + '</b><p class="hint">' + esc(e.note) + '</p><button class="b g" data-exp="' + e.id + '">فتح في المحرر</button></div>'; });
+  h += '</div><p class="hint">فتح مثال بيستبدل الدائرة أو برنامج الـ PLC الحاليين. نزّل نسخة من شغلك الأول لو عايزه.</p>';
+  $('#exlist').innerHTML = h;
+}
+$('#exlist').addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.exc) {
+    if (app.circ.comps.length && !confirm('ده هيستبدل الدائرة الحالية. تكمل؟')) return;
+    snap(); app.circ = clone(X.circuits.filter(function (x) { return x.id === b.dataset.exc; })[0].circ); app.sel = null; resetSim(); setMode('run'); setTab('circuit'); fit(); changed();
+    app.panelMode = 'circuit'; toast('اتفتح المثال. جرّب الأزرار في وضع التشغيل');
+  } else if (b.dataset.exp) {
+    if (app.prog.rungs.length && !confirm('ده هيستبدل برنامج الـ PLC الحالي. تكمل؟')) return;
+    app.prog = clone(X.plc.filter(function (x) { return x.id === b.dataset.exp; })[0].prog); resetPlc(); app.panelMode = 'plc';
+    $$('[data-pm]').forEach(function (x) { x.classList.toggle('on', x.dataset.pm === 'plc'); }); setTab('plc'); dirty(); toast('اتفتح البرنامج. شغّل الأزرار من اللوحة الواقعية');
+  }
+});
+function download(name, mime, data) {
+  var blob = new Blob([data], { type: mime }), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+function projectJson() { return JSON.stringify({ app: 'ccsim', v: 1, circ: app.circ, prog: app.prog, panelMode: app.panelMode }, null, 1); }
+$('#dlProj').addEventListener('click', function () { download('control-sim-project.json', 'application/json', projectJson()); toast('اتنزّل المشروع'); });
+$('#ulProj').addEventListener('click', function () { $('#fileIn').click(); });
+function loadProject(txt) {
+  var o = JSON.parse(txt);
+  if (!o || !o.circ || !Array.isArray(o.circ.comps) || !Array.isArray(o.circ.wires) || !o.prog || !Array.isArray(o.prog.rungs)) throw new Error('bad');
+  app.circ = o.circ; app.prog = o.prog; app.panelMode = o.panelMode || 'circuit'; resetSim(); resetPlc(); app.sel = null; app.undo = [];
+  $$('[data-pm]').forEach(function (x) { x.classList.toggle('on', x.dataset.pm === app.panelMode); }); fit(); dirty();
+}
+$('#fileIn').addEventListener('change', function (e) {
+  var f = e.target.files[0]; if (!f) return;
+  var r = new FileReader();
+  r.onload = function () { try { loadProject(r.result); toast('اتفتح المشروع'); setTab('circuit'); } catch (x) { toast('الملف ده مش مشروع صالح'); } };
+  r.readAsText(f); e.target.value = '';
+});
+$('#dlSvg').addEventListener('click', function () {
+  var cl = svg.cloneNode(true); cl.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  var vb = svg.getAttribute('viewBox'); cl.setAttribute('viewBox', vb); cl.setAttribute('width', 1200);
+  cl.insertAdjacentHTML('afterbegin', '<rect x="-5000" y="-5000" width="10000" height="10000" fill="#0b1220"/>');
+  download('circuit.svg', 'image/svg+xml', '<?xml version="1.0" encoding="UTF-8"?>' + new XMLSerializer().serializeToString(cl));
+});
+function plcText() {
+  var L = ['برنامج PLC - Ladder', ''];
+  function it(i) { return i.t === 'OR' ? '[ ' + i.rows.map(function (r) { return r.map(it).join(' '); }).join(' || ') + ' ]' : (i.t === 'NO' ? '-| ' + i.a + ' |-' : '-|/ ' + i.a + ' |-'); }
+  app.prog.rungs.forEach(function (r, n) { L.push('سطر ' + (n + 1) + (r.comment ? ' // ' + r.comment : '')); L.push('  ' + (r.logic || []).map(it).join(' ') + ' => ' + (r.outs || []).map(outLabel).join(' , ')); });
+  return L.join('\n');
+}
+$('#dlPlc').addEventListener('click', function () { download('plc-program.txt', 'text/plain', plcText()); });
+$('#help').innerHTML = [
+  '<b>دائرة التحكم:</b> «وضع التعديل» لرسم الدائرة (حط القطع واسحبها ووصّلها بأسلاك)، و«وضع التشغيل» لضغط الأزرار ومشاهدة الكونتاكتورات واللمبات والموتور.',
+  '<b>الأسلاك:</b> الأحمر = فيه فاز L، الأزرق = نيوترال N، الرمادي = مفيهوش كهربا. لو وصلت L على N من غير حمل هيظهر تحذير ماس كهربي.',
+  '<b>الملفات والتلامسات:</b> أي ملف (كونتاكتور/ريلاي/تايمر) ليه اسم زي K1. التلامس المساعد NO أو NC بيتبع الاسم ده.',
+  '<b>الموتور:</b> بيتحدد شغاله بأنهي ملف: أمام أو عكس (ممكن أكتر من ملف بفاصلة)، وللنجمة/دلتا حدد ملفي النجمة والدلتا.',
+  '<b>PLC:</b> سطور Ladder فيها تلامسات NO وNC وفروع موازية ومخارج OUT/SET/RST وتايمر TON/TOF وعدّاد CTU. المداخل I0.0 لـ I0.6 والمخارج Q0.0 لـ Q0.5 والذاكرة M. الـ PLC بيعمل Scan كل 20 ملي ثانية.',
+  '<b>اللوحة الواقعية:</b> بتعرض أزرار ولمبات وكونتاكتورات وموتور بيلف، وبتشتغل مع الدائرة أو مع الـ PLC حسب اختيارك فوق.',
+  '<b>سرعة المحاكاة:</b> من فوق تقدر تسرّع الزمن عشان تشوف التايمرات أسرع.',
+  '<b>مهم:</b> ده محاكي لأغراض التعلم والتجربة. مش بديل للتصميم الفعلي والحماية والتأريض ومعايير السلامة.'
+].map(function (x) { return '<p>' + x + '</p>'; }).join('');
+
+/* =====================================================
+   MAIN LOOP
+   ===================================================== */
+$('#pauseBtn').addEventListener('click', function () { app.paused = !app.paused; this.textContent = app.paused ? '▶ كمّل المحاكاة' : '⏸ إيقاف مؤقت'; this.classList.toggle('on', app.paused); });
+$('#speed').addEventListener('change', function () { app.speed = Number(this.value) || 1; });
+var last = performance.now(), plcAcc = 0, uiAcc = 0;
+function tick() {
+  var now = performance.now(), dt = Math.min(0.25, (now - last) / 1000); last = now;
+  if (!app.paused) {
+    var sdt = dt * app.speed;
+    E.stepCircuit(app.circ, app.st, sdt);
+    plcAcc += sdt; var n = 0;
+    while (plcAcc >= 0.02 && n < 50) { E.scan(app.prog, app.plst, 0.02); plcAcc -= 0.02; n++; }
+    if (n >= 50) plcAcc = 0;
+  }
+  // motor spin (real time)
+  var ms;
+  Object.keys(app.st.motor).forEach(function (id) {
+    ms = app.st.motor[id]; var tgt = ms.dir * (ms.mode === 'star' ? 330 : 560);
+    app.omega[id] = (app.omega[id] || 0) + (tgt - (app.omega[id] || 0)) * Math.min(1, dt * 2.5); app.ang[id] = ((app.ang[id] || 0) + app.omega[id] * dt) % 360;
+  });
+  if (app.panelDev) app.panelDev.motors.forEach(function (m, i) {
+    var info = motorInfo(i), tgt = info.dir * (info.mode === 'star' ? 330 : 560), k = 'P' + i;
+    app.omega[k] = (app.omega[k] || 0) + (tgt - (app.omega[k] || 0)) * Math.min(1, dt * 2.5); app.ang[k] = ((app.ang[k] || 0) + app.omega[k] * dt) % 360;
+  });
+  uiAcc += dt;
+  if (app.tab === 'circuit') { drawCircuit(); if (uiAcc > 0.2) { circuitStatus(); } }
+  if (app.tab === 'plc' && uiAcc > 0.15) renderPlc(false);
+  if (app.tab === 'panel') { buildPanel(false); updatePanel(); }
+  if (uiAcc > 0.2) uiAcc = 0;
+}
+
+/* ---------- start ---------- */
+initData();
+$('#plcInfo').textContent = plcInfoText();
+updateStoreInfo(); updateHelp(); setMode('run');
+$$('[data-pm]').forEach(function (x) { x.classList.toggle('on', x.dataset.pm === app.panelMode); });
+window.addEventListener('resize', function () { if (app.tab === 'circuit') fit(); });
+setTimeout(function () { fit(); renderProps(); }, 0);
+setInterval(tick, 33);
+window.__app = app; window.__E = E; window.__X = X;
+window.__api = { setTab: setTab, setMode: setMode, fit: fit, loadProject: loadProject, projectJson: projectJson, plcText: plcText, buildPanel: buildPanel, saveLocal: saveLocal, renderPlc: renderPlc, resetSim: resetSim, resetPlc: resetPlc };
+})();
+</script>
+</body>
+</html>
