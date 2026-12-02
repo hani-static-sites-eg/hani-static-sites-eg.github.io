@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>مساعد رسم لوحات التوزيع</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 12px;
+    font-family: "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
+    background: #f2f4f7; color: #1c2430;
+  }
+  h1 { font-size: 20px; margin: 4px 0 2px; }
+  .sub { color: #5a6572; font-size: 13px; margin-bottom: 10px; }
+  .card {
+    background: #fff; border: 1px solid #dde3ea; border-radius: 10px;
+    padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.05);
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+  label { display: block; font-size: 12px; color: #44505e; margin-bottom: 3px; font-weight: 600; }
+  input[type=text], input[type=number], select, textarea {
+    width: 100%; padding: 7px 9px; border: 1px solid #c6cfd9; border-radius: 7px;
+    font-family: inherit; font-size: 14px; background: #fff; color: #1c2430;
+  }
+  textarea { min-height: 150px; resize: vertical; line-height: 1.9; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  button {
+    padding: 9px 16px; border: none; border-radius: 8px; cursor: pointer;
+    font-family: inherit; font-size: 14px; font-weight: 700;
+  }
+  .b-main { background: #1a6fd4; color: #fff; }
+  .b-sec  { background: #e8eef5; color: #1c2430; border: 1px solid #c6cfd9; }
+  .b-warn { background: #fff4e0; color: #7a5200; border: 1px solid #e8c877; }
+  .note {
+    background: #fff8e6; border: 1px solid #ead9a0; border-radius: 8px;
+    padding: 8px 12px; font-size: 12.5px; color: #6b5310; margin-bottom: 12px;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { border: 1px solid #dde3ea; padding: 4px 6px; text-align: center; }
+  th { background: #eef2f7; font-weight: 700; }
+  td input[type=text], td select { padding: 4px 6px; font-size: 13px; }
+  .phase { display:inline-block; min-width: 30px; padding: 1px 6px; border-radius: 5px; color: #fff; font-weight: 700; font-size: 12px; }
+  .p1 { background: #d41e1e; } .p2 { background: #d9a800; } .p3 { background: #1a6fd4; }
+  #phaseSummary { font-size: 13px; margin-top: 8px; display: flex; gap: 14px; flex-wrap: wrap; }
+  #canvasWrap { overflow-x: auto; text-align: center; }
+  canvas { max-width: 100%; height: auto; border: 1px solid #dde3ea; border-radius: 6px; background: #fff; }
+  .rowdel { color: #b00020; background: none; font-size: 13px; padding: 2px 6px; }
+  @media print {
+    @page { size: A4 portrait; margin: 7mm; }
+    body { background: #fff; padding: 0; }
+    .no-print, h1, .sub { display: none !important; }
+    .card { border: none; box-shadow: none; padding: 0; margin: 0; }
+    #canvasWrap { overflow: visible; }
+    canvas { width: 100% !important; max-width: none; border: none; border-radius: 0; }
+  }
+</style>
+</head>
+<body>
+<h1>مساعد رسم لوحات التوزيع الكهربائية</h1>
+<div class="sub">اكتب أسماء الخطوط، والبرنامج يرسم اللوحة: قواطع مرقّمة على عمودين، توزيع فازات L1/L2/L3، قاطع رئيسي، وأشرطة أرضي ونيوترال.</div>
+
+<div class="note no-print">
+تنبيه: قيم القاطع وقطر السلك المقترحة هي قيم استرشادية شائعة في الشغل السكني في مصر، وتحتاج مراجعتك الهندسية قبل التنفيذ. البرنامج لا يغني عن التصميم المعتمد ولا يضمن مطابقة أي كود.
+</div>
+
+<div class="card no-print">
+  <div class="grid">
+    <div><label>اسم الشركة (في الترويسة)</label><input type="text" id="companyName" value="الأنظمة الكهربائية الحديثة"></div>
+    <div><label>تليفون الشركة</label><input type="text" id="companyPhone" value="01016888223"></div>
+    <div><label>عنوان اللوحة</label><input type="text" id="panelTitle" value="لوحة شقة سكنية"></div>
+    <div><label>التاريخ</label><input type="text" id="panelDate"></div>
+    <div><label>الماركة</label><input type="text" id="brand" value="Schneider Electric"></div>
+    <div><label>القاطع العمومي</label><input type="text" id="mainBreaker" value="100A 3P MCB"></div>
+    <div><label>عدد قواطع الاحتياطي</label><input type="number" id="spareCount" value="2" min="0" max="12"></div>
+  </div>
+</div>
+
+<div class="card no-print">
+  <label>أسماء الخطوط (كل خط في سطر) — مثال: إنارة غرفة / مكيف الصالة / فيش مطبخ / سخان فوري / غسالة</label>
+  <textarea id="circuitList" placeholder="إنارة غرفة النوم&#10;إنارة الريسبشن&#10;مكيف الصالة&#10;فيش مطبخ&#10;سخان فوري حمام"></textarea>
+  <div class="btns">
+    <button class="b-main" id="btnGenerate">توليد اللوحة</button>
+    <button class="b-sec" id="btnDemo">تعبئة مثال جاهز</button>
+    <button class="b-sec" id="btnPng">تحميل PNG</button>
+    <button class="b-sec" id="btnPrint">طباعة A4 (PDF)</button>
+  </div>
+</div>
+
+<div class="card no-print">
+  <label>القيم الاسترشادية حسب نوع الخط (قابلة للتعديل قبل التوليد)</label>
+  <table id="defaultsTable"><thead>
+    <tr><th>النوع</th><th>القاطع</th><th>السلك mm²</th><th>حمل تقديري (واط)</th></tr>
+  </thead><tbody></tbody></table>
+</div>
+
+<div class="card no-print" id="editCard" style="display:none">
+  <label>تعديل الخطوط بعد التوليد (أي تغيير يعيد رسم اللوحة فورًا)</label>
+  <table id="circuitsTable"><thead>
+    <tr><th>رقم</th><th>الاسم</th><th>النوع</th><th>القاطع</th><th>السلك mm²</th><th>الفاز</th><th></th></tr>
+  </thead><tbody></tbody></table>
+  <div class="btns"><button class="b-warn" id="btnAddRow">+ إضافة خط</button></div>
+  <div id="phaseSummary"></div>
+</div>
+
+<div class="card">
+  <div id="canvasWrap"><canvas id="panel" width="1240" height="1400"></canvas></div>
+</div>
+
+<script>
+"use strict";
+/* ============ منطق التصنيف والافتراضيات (نقي، قابل للاختبار) ============ */
+var TYPES = {
+  light:   {label:"إنارة",        rating:10, cable:1.5, load:800},
+  sockets: {label:"فيش عادية",    rating:16, cable:2.5, load:1500},
+  kitchen: {label:"فيش مطبخ",     rating:20, cable:4,   load:2000},
+  ac:      {label:"تكييف",        rating:20, cable:4,   load:2200},
+  heater:  {label:"سخان",         rating:25, cable:6,   load:3500},
+  washer:  {label:"غسالة",        rating:16, cable:2.5, load:1800},
+  cooker:  {label:"فرن / بوتاجاز", rating:25, cable:6,  load:4000},
+  fridge:  {label:"ثلاجة",        rating:16, cable:2.5, load:250},
+  tv:      {label:"شاشة / رسيفر", rating:10, cable:1.5, load:350},
+  pump:    {label:"طلمبة",        rating:16, cable:2.5, load:1200},
+  other:   {label:"أخرى",         rating:16, cable:2.5, load:1000}
+};
+var TYPE_KEYS = Object.keys(TYPES);
+
+function normalizeArabic(s){
+  return (s||"").replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").trim();
+}
+
+var KEYWORDS = [
+  ["heater",  ["سخان"]],
+  ["ac",      ["مكيف","تكييف","تكيف","تكييفات"]],
+  ["cooker",  ["فرن","بوتاجاز"]],
+  ["kitchen", ["مطبخ"]],
+  ["washer",  ["غساله","غسالة"]],
+  ["fridge",  ["ثلاجه","تلاجه"]],
+  ["tv",      ["تلفزيون","تليفزيون","شاشه","رسيفر"]],
+  ["pump",    ["طلمبه","موتور","رفع مياه"]],
+  ["light",   ["اناره","اضاءه","نور","سبوت"]],
+  ["sockets", ["فيش","افياش","برايز","بريزه","فياش"]]
+];
+
+function classifyCircuit(name){
+  var n = normalizeArabic(name);
+  for (var i=0;i<KEYWORDS.length;i++){
+    var key = KEYWORDS[i][0], words = KEYWORDS[i][1];
+    for (var j=0;j<words.length;j++){
+      if (n.indexOf(normalizeArabic(words[j])) !== -1) return key;
+    }
+  }
+  return "other";
+}
+
+/* توزيع الأحمال على الفازات: كل خط يذهب لأقل فاز تحميلًا */
+function balancePhases(circuits){
+  var totals = [0,0,0];
+  for (var i=0;i<circuits.length;i++){
+    var c = circuits[i];
+    if (c.spare){ c.phase = null; continue; }
+    var minIdx = 0;
+    if (totals[1] < totals[minIdx]) minIdx = 1;
+    if (totals[2] < totals[minIdx]) minIdx = 2;
+    c.phase = minIdx + 1;
+    totals[minIdx] += c.load || 0;
+  }
+  return totals;
+}
+
+function buildCircuits(names, typesCfg, spareCount){
+  var list = [];
+  for (var i=0;i<names.length;i++){
+    var nm = (names[i]||"").trim();
+    if (!nm) continue;
+    var t = classifyCircuit(nm);
+    var cfg = typesCfg[t];
+    list.push({name:nm, type:t, rating:cfg.rating, cable:cfg.cable, load:cfg.load, spare:false});
+  }
+  for (var s=0;s<(spareCount||0);s++){
+    list.push({name:"احتياطي", type:"other", rating:16, cable:2.5, load:0, spare:true});
+  }
+  balancePhases(list);
+  return list;
+}
+
+if (typeof module !== "undefined" && module.exports){
+  module.exports = {TYPES:TYPES, classifyCircuit:classifyCircuit, balancePhases:balancePhases, buildCircuits:buildCircuits, normalizeArabic:normalizeArabic};
+}
+
+/* ============ الرسم ============ */
+var CW = 1240;
+var PHASE_COLORS = {1:"#d41e1e", 2:"#d9a800", 3:"#1a6fd4"};
+var BUS_X = {1:585, 2:612, 3:639};
+
+function txt(ctx, s, x, y, size, bold, color, align){
+  ctx.font = (bold ? "700 " : "400 ") + size + "px 'Noto Sans Arabic','Segoe UI',Tahoma,sans-serif";
+  ctx.fillStyle = color || "#1c2430";
+  ctx.textAlign = align || "right";
+  ctx.textBaseline = "middle";
+  ctx.fillText(s, x, y);
+}
+
+function roundRect(ctx, x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x+r, y);
+  ctx.arcTo(x+w, y, x+w, y+h, r);
+  ctx.arcTo(x+w, y+h, x, y+h, r);
+  ctx.arcTo(x, y+h, x, y, r);
+  ctx.arcTo(x, y, x+w, y, r);
+  ctx.closePath();
+}
+
+function drawTitleBlock(ctx, st, n){
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, CW, ctx.canvas.height);
+  txt(ctx, st.companyName, CW-40, 44, 22, true, "#b00020");
+  txt(ctx, "T: " + st.phone, CW-40, 74, 16, false, "#44505e");
+  txt(ctx, st.date, 40, 44, 16, false, "#44505e", "left");
+  txt(ctx, st.title, CW/2, 100, 30, true, "#1c2430", "center");
+  var info = "القاطع العمومي: " + st.mainBreaker + "        عدد القواطع: " + n + "        الماركة: " + st.brand;
+  txt(ctx, info, CW/2, 140, 17, false, "#1c2430", "center");
+  ctx.strokeStyle = "#b00020"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(40, 165); ctx.lineTo(CW-40, 165); ctx.stroke();
+}
+
+function drawRow(ctx, c, num, y, side){
+  var cy = y + 27;
+  if (c.spare){
+    ctx.strokeStyle = "#9aa5b1"; ctx.lineWidth = 1.5; ctx.setLineDash([6,4]);
+    roundRect(ctx, side==="L" ? 90 : 700, y+4, 450, 46, 8); ctx.stroke();
+    ctx.setLineDash([]);
+    txt(ctx, "احتياطي", side==="L" ? 500 : 740, cy, 16, false, "#9aa5b1", side==="L" ? "right" : "left");
+  } else {
+    var pc = PHASE_COLORS[c.phase];
+    /* وصلة من القضيب للوسم */
+    var bx = BUS_X[c.phase];
+    ctx.strokeStyle = pc; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(bx, cy); ctx.lineTo(side==="L" ? 540 : 684, cy); ctx.stroke();
+    ctx.fillStyle = pc; ctx.beginPath(); ctx.arc(bx, cy, 5, 0, 7); ctx.fill();
+    /* وسم الفاز */
+    var tx = side==="L" ? 545 : 649;
+    ctx.fillStyle = pc; roundRect(ctx, tx, cy-11, 30, 22, 5); ctx.fill();
+    txt(ctx, "L"+c.phase, tx+15, cy+1, 13, true, "#ffffff", "center");
+    if (side === "L"){
+      txt(ctx, c.rating + "A", 100, cy-9, 17, true, "#1c2430", "left");
+      txt(ctx, "1P - MCB C", 100, cy+11, 11, false, "#6b7684", "left");
+      txt(ctx, c.name, 330, cy, 17, true, "#1c2430", "center");
+      txt(ctx, c.cable + " mm²", 468, cy, 14, false, "#44505e", "left");
+    } else {
+      txt(ctx, c.rating + "A", 1138, cy-9, 17, true, "#1c2430", "right");
+      txt(ctx, "1P - MCB C", 1138, cy+11, 11, false, "#6b7684", "right");
+      txt(ctx, c.name, 910, cy, 17, true, "#1c2430", "center");
+      txt(ctx, c.cable + " mm²", 766, cy, 14, false, "#44505e", "right");
+    }
+  }
+  /* رقم الخط في دائرة */
+  var cxCircle = side==="L" ? 70 : 1170;
+  ctx.strokeStyle = "#b00020"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(cxCircle, cy, 15, 0, 7); ctx.stroke();
+  txt(ctx, String(num), cxCircle, cy+1, 14, true, "#b00020", "center");
+}
+
+function drawBusBars(ctx, yTop, yBottom){
+  for (var p=1; p<=3; p++){
+    ctx.fillStyle = PHASE_COLORS[p];
+    ctx.fillRect(BUS_X[p]-3, yTop, 6, yBottom-yTop);
+    txt(ctx, "L"+p, BUS_X[p], yTop-14, 15, true, PHASE_COLORS[p], "center");
+  }
+}
+
+function drawMainBreaker(ctx, st, y){
+  var bx = CW/2, bw = 320, bh = 120;
+  /* تغذية من القضبان */
+  ctx.lineWidth = 4;
+  var feeds = [[1,-90],[2,0],[3,90]];
+  for (var i=0;i<3;i++){
+    var p = feeds[i][0];
+    ctx.strokeStyle = PHASE_COLORS[p];
+    ctx.beginPath();
+    ctx.moveTo(BUS_X[p], y-6);
+    ctx.lineTo(BUS_X[p], y+24);
+    ctx.lineTo(bx+feeds[i][1], y+24);
+    ctx.lineTo(bx+feeds[i][1], y+42);
+    ctx.stroke();
+    ctx.fillStyle = PHASE_COLORS[p];
+    ctx.beginPath(); ctx.arc(bx+feeds[i][1], y+42, 6, 0, 7); ctx.fill();
+  }
+  ctx.fillStyle = "#ffffff"; ctx.strokeStyle = "#44505e"; ctx.lineWidth = 2;
+  roundRect(ctx, bx-bw/2, y+50, bw, bh, 10); ctx.fill(); ctx.stroke();
+  txt(ctx, "القاطع الرئيسي", bx, y+76, 18, true, "#1c2430", "center");
+  txt(ctx, st.mainBreaker, bx, y+104, 15, false, "#44505e", "center");
+  /* جسم القاطع */
+  ctx.fillStyle = "#e8eef5"; ctx.strokeStyle = "#9aa5b1";
+  roundRect(ctx, bx-120, y+118, 240, 36, 6); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#b00020"; ctx.fillRect(bx-40, y+126, 34, 20);
+  ctx.fillStyle = "#1e8e3e"; ctx.fillRect(bx+8, y+126, 34, 20);
+  return y + 50 + bh;
+}
+
+function drawEarthNeutralBars(ctx, half, n, yStart, yEnd){
+  var step = Math.min(26, (yEnd-yStart-30) / Math.max(half,1));
+  function bar(x, labelTop, labelBottom, color, from, to){
+    txt(ctx, labelTop, x, yStart-24, 13, true, "#44505e", "center");
+    txt(ctx, labelBottom, x, yStart-9, 13, true, "#44505e", "center");
+    ctx.fillStyle = color; ctx.fillRect(x-4, yStart, 8, yEnd-yStart);
+    var count = 0;
+    for (var i=from; i<=to; i++){
+      var yy = yStart + 14 + count*step;
+      ctx.fillStyle = "#ffffff"; ctx.strokeStyle = "#6b7684"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(x, yy, 4, 0, 7); ctx.fill(); ctx.stroke();
+      txt(ctx, String(i), x+18, yy, 11, false, "#6b7684", "left");
+      count++;
+    }
+  }
+  bar(120, "أرضي", "PE", "#1e8e3e", 1, half);
+  bar(200, "نيوترال", "N", "#5b7a9e", 1, half);
+  bar(1040, "نيوترال", "N", "#5b7a9e", half+1, n);
+  bar(1120, "أرضي", "PE", "#1e8e3e", half+1, n);
+}
+
+function drawPanel(canvas, st){
+  var n = st.circuits.length;
+  var half = Math.ceil(n/2);
+  var rowsTop = 195, rh = 54;
+  var rowsBottom = rowsTop + half*rh;
+  var mainY = rowsBottom + 60;
+  var mainBottom = mainY + 170;
+  var barsEnd = mainBottom + Math.max(150, half*26 + 40);
+  var H = barsEnd + 70;
+  var scale = 2;
+  canvas.width = CW * scale; canvas.height = H * scale;
+  canvas.style.width = "100%";
+  var ctx = canvas.getContext("2d");
+  ctx.setTransform(scale,0,0,scale,0,0);
+  drawTitleBlock(ctx, st, n);
+  drawBusBars(ctx, rowsTop+20, mainY-6);
+  for (var i=0;i<n;i++){
+    var c = st.circuits[i];
+    if (i < half) drawRow(ctx, c, i+1, rowsTop + i*rh, "L");
+    else drawRow(ctx, c, i+1, rowsTop + (i-half)*rh, "R");
+  }
+  var mb = drawMainBreaker(ctx, st, mainY);
+  drawEarthNeutralBars(ctx, half, n, mb+20, barsEnd);
+  txt(ctx, st.companyName + "  •  " + st.phone, CW/2, H-28, 13, false, "#9aa5b1", "center");
+  return H;
+}
+
+/* ============ واجهة الاستخدام ============ */
+if (typeof document !== "undefined") (function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var RATINGS = [10,16,20,25,32,40,50,63];
+  var CABLES = [1.5,2.5,4,6,10,16];
+  var state = { circuits: [] };
+
+  function options(list, val){
+    return list.map(function(v){ return '<option value="'+v+'"'+(String(v)===String(val)?" selected":"")+'>'+v+'</option>'; }).join("");
+  }
+
+  function renderDefaults(){
+    var tb = document.querySelector("#defaultsTable tbody");
+    tb.innerHTML = TYPE_KEYS.map(function(k){
+      var t = TYPES[k];
+      return '<tr><td>'+t.label+'</td>'+
+        '<td><select data-type="'+k+'" data-f="rating">'+options(RATINGS,t.rating)+'</select></td>'+
+        '<td><select data-type="'+k+'" data-f="cable">'+options(CABLES,t.cable)+'</select></td>'+
+        '<td><input type="text" inputmode="numeric" data-type="'+k+'" data-f="load" value="'+t.load+'" style="width:90px"></td></tr>';
+    }).join("");
+    tb.querySelectorAll("select,input").forEach(function(el){
+      el.addEventListener("change", function(){
+        TYPES[el.dataset.type][el.dataset.f] = parseFloat(el.value) || 0;
+      });
+    });
+  }
+
+  function readSettings(){
+    return {
+      companyName: $("companyName").value.trim() || "اسم الشركة",
+      phone: $("companyPhone").value.trim(),
+      title: $("panelTitle").value.trim() || "لوحة توزيع",
+      date: $("panelDate").value.trim(),
+      brand: $("brand").value.trim(),
+      mainBreaker: $("mainBreaker").value.trim() || "100A 3P MCB",
+      circuits: state.circuits
+    };
+  }
+
+  function redraw(){
+    drawPanel($("panel"), readSettings());
+    renderEditTable();
+    renderPhaseSummary();
+  }
+
+  function generate(){
+    var names = $("circuitList").value.split("\n");
+    var spares = parseInt($("spareCount").value,10) || 0;
+    state.circuits = buildCircuits(names, TYPES, spares);
+    $("editCard").style.display = state.circuits.length ? "block" : "none";
+    redraw();
+  }
+
+  function renderEditTable(){
+    var tb = document.querySelector("#circuitsTable tbody");
+    tb.innerHTML = state.circuits.map(function(c,i){
+      var ph = c.spare ? "—" : '<span class="phase p'+c.phase+'">L'+c.phase+'</span>';
+      return '<tr><td>'+(i+1)+'</td>'+
+        '<td><input type="text" data-i="'+i+'" data-f="name" value="'+c.name.replace(/"/g,"&quot;")+'"></td>'+
+        '<td><select data-i="'+i+'" data-f="type">'+TYPE_KEYS.map(function(k){return '<option value="'+k+'"'+(c.type===k?" selected":"")+'>'+TYPES[k].label+'</option>';}).join("")+'</select></td>'+
+        '<td><select data-i="'+i+'" data-f="rating">'+options(RATINGS,c.rating)+'</select></td>'+
+        '<td><select data-i="'+i+'" data-f="cable">'+options(CABLES,c.cable)+'</select></td>'+
+        '<td>'+ph+'</td>'+
+        '<td><button class="rowdel" data-i="'+i+'">حذف</button></td></tr>';
+    }).join("");
+    tb.querySelectorAll("input,select").forEach(function(el){
+      el.addEventListener("change", function(){
+        var c = state.circuits[+el.dataset.i], f = el.dataset.f;
+        if (f==="name") c.name = el.value;
+        else if (f==="type"){ c.type = el.value; c.rating = TYPES[el.value].rating; c.cable = TYPES[el.value].cable; c.load = TYPES[el.value].load; }
+        else c[f] = parseFloat(el.value);
+        c.spare = (c.name.trim() === "احتياطي");
+        balancePhases(state.circuits);
+        redraw();
+      });
+    });
+    tb.querySelectorAll(".rowdel").forEach(function(b){
+      b.addEventListener("click", function(){
+        state.circuits.splice(+b.dataset.i,1);
+        balancePhases(state.circuits);
+        redraw();
+      });
+    });
+  }
+
+  function renderPhaseSummary(){
+    var t = [0,0,0];
+    state.circuits.forEach(function(c){ if (!c.spare && c.phase) t[c.phase-1]+=c.load||0; });
+    $("phaseSummary").innerHTML = "الحمل التقديري لكل فاز: " +
+      '<span class="phase p1">L1: '+(t[0]/1000).toFixed(1)+' kW</span>' +
+      '<span class="phase p2">L2: '+(t[1]/1000).toFixed(1)+' kW</span>' +
+      '<span class="phase p3">L3: '+(t[2]/1000).toFixed(1)+' kW</span>';
+  }
+
+  var DEMO = ["إنارة غرفة النوم","إنارة الريسبشن","إنارة المطبخ","إنارة الحمام","مكيف الصالة","مكيف غرفة النوم","فيش مطبخ","فيش غرفة النوم","فيش الريسبشن","سخان فوري حمام","غسالة ملابس","ثلاجة","شاشة ورسيفر","فرن كهربائي"];
+
+  function fillDemo(){ $("circuitList").value = DEMO.join("\n"); }
+
+  $("btnGenerate").addEventListener("click", generate);
+  $("btnDemo").addEventListener("click", function(){ fillDemo(); generate(); });
+  $("btnAddRow").addEventListener("click", function(){
+    state.circuits.push({name:"خط جديد", type:"other", rating:16, cable:2.5, load:1000, spare:false});
+    balancePhases(state.circuits); redraw();
+  });
+  $("btnPng").addEventListener("click", function(){
+    var a = document.createElement("a");
+    a.download = "panel.png";
+    a.href = $("panel").toDataURL("image/png");
+    a.click();
+  });
+  $("btnPrint").addEventListener("click", function(){ window.print(); });
+
+  /* تهيئة */
+  renderDefaults();
+  var d = new Date();
+  $("panelDate").value = ("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+"/"+d.getFullYear();
+  if (location.search.indexOf("demo=1") !== -1){ fillDemo(); generate(); }
+})();
+</script>
+</body>
+</html>
